@@ -22,10 +22,15 @@ fun ExpressiveButton(onClick: () -> Unit, modifier: Modifier = Modifier, style: 
     }
     val control = modifier.heightIn(min = if (isLarge) 60.dp else 48.dp)
     when (style) {
-        ButtonStyle.TONAL -> FilledTonalButton(onClick, control, enabled = enabled, content = content)
-        ButtonStyle.OUTLINED, ButtonStyle.DANGER -> OutlinedButton(onClick, control, enabled = enabled,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (style == ButtonStyle.DANGER) colors.error else colors.primary),
-            content = content)
+        ButtonStyle.TONAL -> FilledTonalButton(onClick, control, enabled = enabled,
+            colors = ButtonDefaults.filledTonalButtonColors(containerColor = androidx.compose.ui.graphics.lerp(Color(0xFF14112B), WishPlayThemeColors.accent, .25f),
+                contentColor = WishPlayThemeColors.accent), content = content)
+        ButtonStyle.OUTLINED, ButtonStyle.DANGER -> {
+            val tint = if (style == ButtonStyle.DANGER) colors.error else WishPlayThemeColors.accent
+            OutlinedButton(onClick, control, enabled = enabled, border = BorderStroke(1.dp, tint.copy(alpha = .6f)),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFF14112B), contentColor = tint),
+                content = content)
+        }
         ButtonStyle.TEXT -> TextButton(onClick, control, enabled = enabled, content = content)
         else -> Button(onClick = onClick, modifier = control, enabled = enabled, shapes = ButtonDefaults.shapes(),
             colors = ButtonDefaults.buttonColors(

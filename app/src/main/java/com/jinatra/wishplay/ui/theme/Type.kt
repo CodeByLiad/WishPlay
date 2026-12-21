@@ -8,8 +8,15 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 // Display font family (Bricolage Grotesque) & Body font family (Figtree)
-val DisplayFontFamily = FontFamily.SansSerif
-val BodyFontFamily = FontFamily.SansSerif
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun spaceGrotesk(weight: FontWeight) = androidx.compose.ui.text.font.Font(
+    com.jinatra.wishplay.R.font.space_grotesk, weight,
+    variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+        androidx.compose.ui.text.font.FontVariation.weight(weight.weight)))
+
+/** Space Grotesk (variable, OFL) for display and body text. */
+val DisplayFontFamily = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map(::spaceGrotesk))
+val BodyFontFamily = DisplayFontFamily
 
 val WishPlayTypography = Typography(
     displayLarge = TextStyle(

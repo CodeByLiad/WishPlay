@@ -424,7 +424,7 @@ fun AlertsScreen(
                         listOf("1 day", "3 days", "1 week").forEachIndexed { index, lead ->
                             SegmentedButton(selected = uiState.alertLead == lead, enabled = uiState.alertCountdown,
                                 onClick = { viewModel.onSelectLead(lead) },
-                                shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, 3)) {
+                                shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, 3), colors = com.jinatra.wishplay.ui.components.neonSegmentedColors()) {
                                 Text("$lead before", style = MaterialTheme.typography.labelSmall)
                             }
                         }

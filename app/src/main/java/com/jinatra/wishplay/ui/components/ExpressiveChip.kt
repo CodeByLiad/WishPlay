@@ -23,6 +23,6 @@ fun ExpressiveChip(selected: Boolean, onClick: () -> Unit, modifier: Modifier = 
             borderColor = accent.copy(alpha = .35f), selectedBorderColor = accent),
         colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF14112B),
             labelColor = Color(0xFFC3BED7), iconColor = accent,
-            selectedContainerColor = accent.copy(alpha = .2f), selectedLabelColor = accent,
+            selectedContainerColor = androidx.compose.ui.graphics.lerp(Color(0xFF14112B), accent, .25f), selectedLabelColor = accent,
             selectedLeadingIconColor = accent))
 }

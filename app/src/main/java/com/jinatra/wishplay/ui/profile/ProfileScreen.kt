@@ -426,7 +426,7 @@ private fun LookAndFeelSection(selectedTheme: String, onSelectTheme: (String) ->
                 modes.forEachIndexed { index, (key, label) ->
                     SegmentedButton(selected = selectedTheme == key,
                         onClick = { onSelectTheme(key) },
-                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, modes.size)) { Text(label) }
+                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, modes.size), colors = com.jinatra.wishplay.ui.components.neonSegmentedColors()) { Text(label) }
                 }
             }
             Text("Accent color", style = MaterialTheme.typography.labelLarge)

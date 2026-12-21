@@ -145,6 +145,11 @@ fun SearchScreen(
                 colors = androidx.compose.material3.TextFieldDefaults.colors(
                     focusedContainerColor = Color(0xFF14112B),
                     unfocusedContainerColor = Color(0xFF14112B),
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    focusedPlaceholderColor = Color(0xFFC3BED7), unfocusedPlaceholderColor = Color(0xFFC3BED7),
+                    focusedLeadingIconColor = customColors.accent, unfocusedLeadingIconColor = customColors.accent,
+                    focusedTrailingIconColor = Color(0xFFC3BED7), unfocusedTrailingIconColor = Color(0xFFC3BED7),
+                    cursorColor = customColors.accent,
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
                 onKeyboardAction = { viewModel.onSubmitSearch(); keyboardController?.hide() }
@@ -270,7 +275,7 @@ fun SearchScreen(
                                                 fontFamily = BodyFontFamily,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 14.sp,
-                                                color = MaterialTheme.colorScheme.onSurface
+                                                color = Color.White
                                             )
                                         }
                                     }
@@ -485,12 +490,12 @@ fun RecentSearchChip(
                 fontFamily = BodyFontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = Color.White,
                 modifier = Modifier.clickable { onSelect() }.padding(vertical = 12.dp)
             )
             IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Default.Close, contentDescription = "Remove $query",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    tint = Color(0xFFC3BED7), modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -545,7 +550,7 @@ fun SearchResultRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(Color(0xFF14112B))
-            .border(1.dp, (if (releaseLabel == "Out now") customColors.success else customColors.accent).copy(alpha = .4f), RoundedCornerShape(20.dp))
+            .border(1.dp, (if (releaseLabel == "Out now") com.jinatra.wishplay.ui.theme.SuccessGreenDark else customColors.accent).copy(alpha = .4f), RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
@@ -578,7 +583,7 @@ fun SearchResultRow(
                     text = "$sourceTag · $platformsText\n$releaseLabel",
                     fontFamily = BodyFontFamily,
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color(0xFFC3BED7),
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )

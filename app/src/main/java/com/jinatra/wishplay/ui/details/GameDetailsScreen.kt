@@ -707,7 +707,7 @@ fun GameDetailsScreen(
                             androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                                 listOf("min" to "Minimum", "rec" to "Recommended").forEachIndexed { index, (mode, label) ->
                                     SegmentedButton(selected = uiState.reqMode == mode, onClick = { viewModel.setReqMode(mode) },
-                                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, 2)) { Text(label) }
+                                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, 2), colors = com.jinatra.wishplay.ui.components.neonSegmentedColors()) { Text(label) }
                                 }
                             }
 
