@@ -34,7 +34,6 @@ fun ExpressiveButton(onClick: () -> Unit, modifier: Modifier = Modifier, style: 
         ButtonStyle.TEXT -> TextButton(onClick, control, enabled = enabled, content = content)
         else -> Button(onClick = onClick, modifier = control, enabled = enabled, shapes = ButtonDefaults.shapes(),
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (style == ButtonStyle.GOLD) WishPlayThemeColors.accent else colors.primary,
-                contentColor = if (style == ButtonStyle.GOLD) WishPlayThemeColors.onAccent else colors.onPrimary), content = content)
+                containerColor = WishPlayThemeColors.accent, contentColor = WishPlayThemeColors.onAccent), content = content)
     }
 }

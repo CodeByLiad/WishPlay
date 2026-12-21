@@ -18,7 +18,7 @@ private fun spaceGrotesk(weight: FontWeight) = androidx.compose.ui.text.font.Fon
 val DisplayFontFamily = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map(::spaceGrotesk))
 val BodyFontFamily = DisplayFontFamily
 
-val WishPlayTypography = Typography(
+private val BaseTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.ExtraBold, // 800
@@ -84,4 +84,13 @@ val WishPlayTypography = Typography(
         lineHeight = 14.sp,
         letterSpacing = 0.1.em
     )
+)
+
+/** Material's unspecified styles (display medium/small, titles) fall back to Roboto, so pin them to the app fonts too. */
+val WishPlayTypography = BaseTypography.copy(
+    displayMedium = BaseTypography.displayMedium.copy(fontFamily = DisplayFontFamily, fontWeight = FontWeight.ExtraBold),
+    displaySmall = BaseTypography.displaySmall.copy(fontFamily = DisplayFontFamily, fontWeight = FontWeight.ExtraBold),
+    titleLarge = BaseTypography.titleLarge.copy(fontFamily = DisplayFontFamily, fontWeight = FontWeight.Bold),
+    titleMedium = BaseTypography.titleMedium.copy(fontFamily = DisplayFontFamily, fontWeight = FontWeight.SemiBold),
+    titleSmall = BaseTypography.titleSmall.copy(fontFamily = DisplayFontFamily, fontWeight = FontWeight.SemiBold)
 )
