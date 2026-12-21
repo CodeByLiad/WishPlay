@@ -143,8 +143,8 @@ fun SearchScreen(
                     { IconButton(onClick = { inputState.clearText() }) { Icon(Icons.Default.Close, "Clear search") } }
                 } else null,
                 colors = androidx.compose.material3.TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    focusedContainerColor = Color(0xFF14112B),
+                    unfocusedContainerColor = Color(0xFF14112B),
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
                 onKeyboardAction = { viewModel.onSubmitSearch(); keyboardController?.hide() }
@@ -251,7 +251,7 @@ fun SearchScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(16.dp))
-                                            .background(customColors.surfaceContainerHigh)
+                                            .background(Color(0xFF14112B))
                                             .clickable { inputState.setTextAndPlaceCursorAtEnd(p); viewModel.onSelectRecent(p) }
                                             .padding(horizontal = 12.dp, vertical = 8.dp)
                                     ) {
@@ -473,7 +473,7 @@ fun RecentSearchChip(
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(WishPlayThemeColors.surfaceContainerHigh)
+            .background(Color(0xFF14112B))
             .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
     ) {
         Row(
@@ -544,7 +544,8 @@ fun SearchResultRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(Color(0xFF14112B))
+            .border(1.dp, (if (releaseLabel == "Out now") customColors.success else customColors.accent).copy(alpha = .4f), RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
@@ -568,7 +569,7 @@ fun SearchResultRow(
                     fontFamily = DisplayFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = Color.White,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -591,8 +592,8 @@ fun SearchResultRow(
                     .size(48.dp)
                     .clip(RoundedCornerShape(buttonCornerRadius))
                     .background(
-                        if (game.inWishlist) MaterialTheme.colorScheme.secondaryContainer
-                        else MaterialTheme.colorScheme.secondaryContainer
+                        if (game.inWishlist) customColors.accent
+                        else customColors.accent.copy(alpha = .18f)
                     )
                     .clickable(
                         enabled = !isUpdating,
@@ -607,8 +608,7 @@ fun SearchResultRow(
                 Icon(
                     imageVector = if (game.inWishlist) Icons.Default.Check else Icons.Default.Add,
                     contentDescription = if (game.inWishlist) "Remove ${game.title} from wishlist" else "Add ${game.title} to wishlist",
-                    tint = if (game.inWishlist) MaterialTheme.colorScheme.onSecondaryContainer
-                    else MaterialTheme.colorScheme.onSecondaryContainer,
+                    tint = if (game.inWishlist) customColors.onAccent else customColors.accent,
                     modifier = Modifier.size(22.dp)
                 )
                 }

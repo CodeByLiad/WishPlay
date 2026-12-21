@@ -128,7 +128,7 @@ fun WishPlayBottomNav(
         modifier
             .shadow(16.dp, RoundedCornerShape(32.dp), ambientColor = accent, spotColor = accent)
             .clip(RoundedCornerShape(32.dp))
-            .background(Color(0xE60B0A17))
+            .background(Color(0xFA0B0A17))
             .border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(32.dp))
             .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
