@@ -4,6 +4,9 @@ import com.jinatra.wishplay.data.remote.dto.GameDto
 import com.jinatra.wishplay.domain.model.ReleaseEvidence
 import com.jinatra.wishplay.domain.model.catalogTitleKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.json.JSONArray
@@ -23,9 +26,24 @@ internal class GooglePlayCatalog(client: OkHttpClient) {
     private val dataPattern = Regex("AF_initDataCallback\\(\\{key:\\s*'[^']+'[\\s\\S]*?data:([\\s\\S]*?),\\s*sideChannel:\\s*\\{\\}\\}\\);")
     private val metadataPattern = Regex("<script[^>]*type=\"application/ld\\+json\"[^>]*>([\\s\\S]*?)</script>")
 
-    suspend fun search(query: String): List<GameDto> = withContext(Dispatchers.IO) {
-        val term = URLEncoder.encode(query.trim().ifBlank { "games" }, "UTF-8")
-        parseSearch(client.catalogText("https://play.google.com/store/search?q=$term&c=apps&hl=en&gl=US"), query)
+    /**
+     * One Play search page lists about 20 apps, and ordinary words rank utilities and guides
+     * above games. A second request with "game" appended surfaces the games the first one
+     * pushed out. Either request may fail; the search fails only when both do.
+     */
+    suspend fun search(query: String): List<GameDto> = coroutineScope {
+        val text = query.trim().ifBlank { "games" }
+        val variants = listOf(text) + if (text.contains("game", ignoreCase = true)) emptyList() else listOf("$text game")
+        val pages = variants.map { variant -> async { runCatching { fetchPage(variant, text) } } }.awaitAll()
+        val merged = linkedMapOf<String, GameDto>()
+        pages.forEach { page -> page.getOrNull()?.forEach { merged.putIfAbsent(it.id, it) } }
+        if (merged.isEmpty()) pages.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { throw it }
+        rank(merged.values, text).take(60)
+    }
+
+    private suspend fun fetchPage(variant: String, original: String): List<GameDto> = withContext(Dispatchers.IO) {
+        val term = URLEncoder.encode(variant, "UTF-8")
+        parseSearch(client.catalogText("https://play.google.com/store/search?q=$term&c=apps&hl=en&gl=US"), original)
     }
 
     internal fun parseSearch(html: String, query: String = ""): List<GameDto> {
@@ -65,8 +83,12 @@ internal class GooglePlayCatalog(client: OkHttpClient) {
             if (payload != null) { parsedPayload = true; visit(payload, 0) }
         }
         if (!parsedPayload) throw IOException("Google Play catalog could not be read")
+        return rank(result.values, query)
+    }
+
+    private fun rank(games: Collection<GameDto>, query: String): List<GameDto> {
         val key = catalogTitleKey(query).replace(" ", "")
-        return result.values.sortedBy { game ->
+        return games.sortedBy { game ->
             val title = catalogTitleKey(game.title).replace(" ", "")
             when {
                 key.isBlank() -> 0
@@ -75,7 +97,7 @@ internal class GooglePlayCatalog(client: OkHttpClient) {
                 title.contains(key) -> 2
                 else -> 3
             }
-        }.take(40)
+        }
     }
 
     suspend fun details(id: String): GameDto? = withContext(Dispatchers.IO) {
