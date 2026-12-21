@@ -131,7 +131,7 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             Text("Settings", style = MaterialTheme.typography.headlineLarge)
@@ -217,7 +217,7 @@ fun ProfileScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 16.dp)
+                .padding(bottom = 96.dp)
         )
     }
 

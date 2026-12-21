@@ -1,6 +1,8 @@
 package com.jinatra.wishplay.ui.wishlist
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,8 +31,9 @@ fun NextDropHeroCard(game: Game, onClick: () -> Unit, modifier: Modifier = Modif
         else -> "In $days days"
     }
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer)
+        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF2A1B63), Color(0xFF14112B))))
+            .border(1.dp, colors.accent.copy(alpha = .6f), RoundedCornerShape(24.dp))
             .clickable(onClickLabel = "View ${game.title}", onClick = onClick).padding(20.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -40,12 +43,12 @@ fun NextDropHeroCard(game: Game, onClick: () -> Unit, modifier: Modifier = Modif
             shapeType = CookieShapeType.SQUIRCLE, size = 64.dp,
             imageUrl = game.coverUrl ?: game.logoUrl, fallbackImageUrl = game.logoUrl)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Next release · $countdown", style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer)
+            Text("NEXT DROP · ${countdown.uppercase()}", style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold, color = colors.accent)
             Text(game.title, style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
+                color = Color.White, fontWeight = FontWeight.Bold)
             Text(game.reminderPlatforms.filterValues { it == game.releaseDate }.keys.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFC3BED7))
         }
     }
 }

@@ -182,6 +182,7 @@ fun SearchScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 20.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 112.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Before typing: Recent searches and Popular right now

@@ -14,7 +14,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -63,68 +73,61 @@ fun MainScreen(
         selectedTab = NavigationTab.WISHLIST
     }
 
-    Scaffold(
-        bottomBar = {
-            WishPlayBottomNav(
-                selectedTab = selectedTab,
-                onSelectTab = { selectedTab = it }
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.surface
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .consumeWindowInsets(paddingValues)
-        ) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        Box(Modifier.fillMaxSize()) {
             tabStateHolder.SaveableStateProvider(selectedTab.route) {
-            when (selectedTab) {
-                NavigationTab.WISHLIST -> {
-                    WishlistScreen(
+                when (selectedTab) {
+                    NavigationTab.WISHLIST -> WishlistScreen(
                         viewModel = wishlistViewModel,
                         onNavigateToDetails = onNavigateToDetails,
                         onNavigateToSearch = { selectedTab = NavigationTab.SEARCH },
                         onNavigateToCustom = onNavigateToCustom,
                         onNavigateToProfile = { selectedTab = NavigationTab.PROFILE }
                     )
-                }
-                NavigationTab.SEARCH -> {
-                    com.jinatra.wishplay.ui.search.SearchScreen(
+                    NavigationTab.SEARCH -> com.jinatra.wishplay.ui.search.SearchScreen(
                         viewModel = searchViewModel,
                         onNavigateToDetails = onNavigateToDetails,
                         onNavigateToCustom = onNavigateToCustom
                     )
-                }
-                NavigationTab.ALERTS -> {
-                    com.jinatra.wishplay.ui.alerts.AlertsScreen(
+                    NavigationTab.ALERTS -> com.jinatra.wishplay.ui.alerts.AlertsScreen(
                         viewModel = alertsViewModel,
                         onNavigateToDetails = onNavigateToDetails,
                         onNavigateToCalendar = onNavigateToCalendar,
                         onNavigateToSearch = { selectedTab = NavigationTab.SEARCH }
                     )
-                }
-                NavigationTab.PROFILE -> {
-                    com.jinatra.wishplay.ui.profile.ProfileScreen(
+                    NavigationTab.PROFILE -> com.jinatra.wishplay.ui.profile.ProfileScreen(
                         viewModel = profileViewModel
                     )
                 }
             }
         }
-        }
+        WishPlayBottomNav(
+            selectedTab = selectedTab,
+            onSelectTab = { selectedTab = it },
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(bottom = 12.dp)
+        )
     }
 }
 
+/** Floating dark pill with icon-only tabs; the selected tab glows in the accent colour. */
 @Composable
 fun WishPlayBottomNav(
     selectedTab: NavigationTab,
     onSelectTab: (NavigationTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    androidx.compose.material3.NavigationBar(
-        modifier = modifier,
-        containerColor = WishPlayThemeColors.surfaceContainer,
-        windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
+    val accent = WishPlayThemeColors.accent
+    Row(
+        modifier
+            .shadow(16.dp, RoundedCornerShape(32.dp), ambientColor = accent, spotColor = accent)
+            .clip(RoundedCornerShape(32.dp))
+            .background(Color(0xE60B0A17))
+            .border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(32.dp))
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         NavigationTab.entries.forEach { tab ->
             val icon = when (tab) {
@@ -133,12 +136,16 @@ fun WishPlayBottomNav(
                 NavigationTab.ALERTS -> Icons.Default.Notifications
                 NavigationTab.PROFILE -> Icons.Default.Person
             }
-            NavigationBarItem(
-                selected = selectedTab == tab,
-                onClick = { onSelectTab(tab) },
-                icon = { Icon(icon, contentDescription = null) },
-                label = { Text(tab.title) }
-            )
+            val selected = selectedTab == tab
+            Box(
+                Modifier.size(52.dp).clip(CircleShape)
+                    .background(if (selected) accent.copy(alpha = .2f) else Color.Transparent)
+                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelectTab(tab) })
+                    .semantics { contentDescription = tab.title },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = if (selected) accent else Color(0xFFC3BED7))
+            }
         }
     }
 }

@@ -129,7 +129,7 @@ fun AlertsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(bottom = 24.dp)
+            .padding(bottom = 112.dp)
     ) {
         // Tab Header matching prototype
         Row(
