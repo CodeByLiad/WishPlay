@@ -1,6 +1,7 @@
 package com.jinatra.wishplay.ui.alerts
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -240,11 +241,12 @@ fun CalendarScreen(
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(
                                             when {
-                                                isSelected -> MaterialTheme.colorScheme.primaryContainer
-                                                hasReleases -> WishPlayThemeColors.surfaceContainerHigh
+                                                isSelected -> androidx.compose.ui.graphics.lerp(Color(0xFF14112B), WishPlayThemeColors.accent, .3f)
+                                                hasReleases -> Color(0xFF14112B)
                                                 else -> Color.Transparent
                                             }
                                         )
+                                        .then(if (hasReleases || isSelected) Modifier.border(1.dp, WishPlayThemeColors.accent.copy(alpha = if (isSelected) 1f else .4f), RoundedCornerShape(12.dp)) else Modifier)
                                         .semantics {
                                             contentDescription = "${currentYearMonth.atDay(dayNum)}: ${monthReleases[dayNum]?.size ?: 0} releases"
                                             selected = isSelected
@@ -263,8 +265,8 @@ fun CalendarScreen(
                                             fontSize = 14.sp,
                                             fontWeight = if (hasReleases) FontWeight.Bold else FontWeight.Normal,
                                             color = when {
-                                                isSelected -> MaterialTheme.colorScheme.primary
-                                                hasReleases -> MaterialTheme.colorScheme.onSurface
+                                                isSelected -> WishPlayThemeColors.accent
+                                                hasReleases -> Color.White
                                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                                             }
                                         )
@@ -275,7 +277,7 @@ fun CalendarScreen(
                                                     .size(5.dp)
                                                     .clip(CircleShape)
                                                     .background(
-                                                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
+                                                        WishPlayThemeColors.accent
                                                     )
                                             )
                                         }
@@ -373,7 +375,8 @@ fun CalendarScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(WishPlayThemeColors.surfaceContainer)
+                        .background(Color(0xFF14112B))
+                        .border(1.dp, WishPlayThemeColors.accent.copy(alpha = .4f), RoundedCornerShape(24.dp))
                         .padding(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
@@ -387,6 +390,7 @@ fun CalendarScreen(
 
                         GroupedItemContainer(
                             position = position,
+                            backgroundColor = Color(0xFF14112B),
                             onClick = { onNavigateToDetails(game.id) }
                         ) {
                             Row(
@@ -399,7 +403,7 @@ fun CalendarScreen(
                                     modifier = Modifier
                                         .size(width = 46.dp, height = 48.dp)
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(WishPlayThemeColors.surfaceContainerHigh),
+                                        .background(androidx.compose.ui.graphics.lerp(Color(0xFF14112B), WishPlayThemeColors.accent, .22f)),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
@@ -407,13 +411,13 @@ fun CalendarScreen(
                                         text = day.toString(),
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 16.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = Color.White
                                     )
                                     Text(
                                         text = monAbbr,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = WishPlayThemeColors.accent
                                     )
                                 }
 
@@ -422,14 +426,14 @@ fun CalendarScreen(
                                         text = game.title,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = Color.White
                                     )
                                     val platStr = plats.joinToString(", ")
                                     val movedStr = if (game.movedFromDate != null) " · moved from ${game.movedFromDate}" else ""
                                     Text(
                                         text = "$platStr$movedStr",
                                         fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = Color(0xFFC3BED7)
                                     )
                                 }
                             }
