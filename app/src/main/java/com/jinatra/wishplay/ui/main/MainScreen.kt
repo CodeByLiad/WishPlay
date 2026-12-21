@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.border
@@ -56,6 +58,7 @@ import com.jinatra.wishplay.ui.theme.WishPlayThemeColors
 import com.jinatra.wishplay.ui.wishlist.WishlistScreen
 import com.jinatra.wishplay.ui.wishlist.WishlistViewModel
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MainScreen(
     onNavigateToDetails: (String) -> Unit,
@@ -101,13 +104,15 @@ fun MainScreen(
                 }
             }
         }
-        WishPlayBottomNav(
-            selectedTab = selectedTab,
-            onSelectTab = { selectedTab = it },
-            modifier = Modifier.align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(bottom = 12.dp)
-        )
+        if (!WindowInsets.isImeVisible) {
+            WishPlayBottomNav(
+                selectedTab = selectedTab,
+                onSelectTab = { selectedTab = it },
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(bottom = 12.dp)
+            )
+        }
     }
 }
 
