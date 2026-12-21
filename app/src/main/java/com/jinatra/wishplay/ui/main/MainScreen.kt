@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -126,7 +125,6 @@ fun WishPlayBottomNav(
     val accent = WishPlayThemeColors.accent
     Row(
         modifier
-            .shadow(16.dp, RoundedCornerShape(32.dp), ambientColor = accent, spotColor = accent)
             .clip(RoundedCornerShape(32.dp))
             .background(Color(0xFA0B0A17))
             .border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(32.dp))
