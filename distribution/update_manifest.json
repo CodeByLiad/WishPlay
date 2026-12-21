@@ -1,9 +1,9 @@
 {
-  "versionCode": 8,
-  "versionName": "1.4.0",
-  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.4.0/WishPlay-1.4.0-Jinatra.apk",
-  "sha256": "ae23df68000cc816fdeac0d6957ad754d3bf59188090d22bd6f70f4d0d18cec0",
+  "versionCode": 9,
+  "versionName": "1.5.0",
+  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.5.0/WishPlay-1.5.0-Jinatra.apk",
+  "sha256": "69386b27651907b70a6c1c2f6d057af85d2bda98d3a287516b56faf4facf3ecf",
   "minSupportedVersionCode": 1,
-  "releaseNotes": "Broader Nintendo, PlayStation, Microsoft and Epic discovery; full store pagination; verified platform data; clear store labels and duplicate handling; faster matching and retry recovery. Every feature remains free.",
-  "publishedAt": "2026-11-12T05:20:30Z"
+  "releaseNotes": "New look: floating navigation pill, neon game cards, Next Drop hero, navy dark theme and Space Grotesk font. Better search ranking for games. Every feature remains free.",
+  "publishedAt": "2026-12-21T13:30:00Z"
 }
