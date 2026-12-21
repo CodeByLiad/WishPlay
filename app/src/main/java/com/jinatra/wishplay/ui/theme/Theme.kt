@@ -81,20 +81,22 @@ fun wishPlayColorScheme(dark: Boolean, accent: AccentColor): androidx.compose.ma
         AccentColor.CORAL -> Color(0xFF9A432D)
     }
     fun surface(amount: Float) = lerp(ground, accent.color, amount)
+    // Dark surfaces use the neon-arcade navy instead of an accent tint.
+    fun tone(amount: Float) = if (dark) lerp(Color(0xFF0B0A17), Color(0xFF4A4390), amount * 1.6f) else surface(amount)
     return base.copy(primary = primary, onPrimary = if (dark) accent.onColor else Color.White,
         primaryContainer = accent.color, onPrimaryContainer = accent.onColor,
         secondary = primary, onSecondary = if (dark) accent.onColor else Color.White,
         secondaryContainer = surface(if (dark) .24f else .26f), onSecondaryContainer = ink,
         tertiary = primary, onTertiary = if (dark) accent.onColor else Color.White,
         tertiaryContainer = surface(.18f), onTertiaryContainer = ink,
-        background = surface(.065f), onBackground = ink,
-        surface = surface(.065f), onSurface = ink,
+        background = tone(.065f), onBackground = ink,
+        surface = tone(.065f), onSurface = ink,
         surfaceDim = surface(if (dark) .025f else .16f), surfaceBright = surface(if (dark) .18f else .01f),
-        surfaceContainerLowest = ground, surfaceContainerLow = surface(.13f),
-        surfaceContainer = surface(.16f), surfaceContainerHigh = surface(.21f), surfaceContainerHighest = surface(.26f),
-        surfaceVariant = surface(.16f), onSurfaceVariant = if (dark) surface(.90f) else lerp(ink, primary, .20f),
+        surfaceContainerLowest = if (dark) Color(0xFF0B0A17) else ground, surfaceContainerLow = tone(.13f),
+        surfaceContainer = tone(.16f), surfaceContainerHigh = tone(.21f), surfaceContainerHighest = tone(.26f),
+        surfaceVariant = tone(.16f), onSurfaceVariant = if (dark) surface(.90f) else lerp(ink, primary, .20f),
         outline = if (dark) surface(.55f) else lerp(ink, ground, .48f),
-        outlineVariant = surface(if (dark) .30f else .36f), surfaceTint = primary,
+        outlineVariant = if (dark) tone(.30f) else surface(.36f), surfaceTint = primary,
         inverseSurface = ink, inverseOnSurface = ground, inversePrimary = if (dark) accent.onColor else accent.color)
 }
 
