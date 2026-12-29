@@ -1,5 +1,7 @@
 package com.jinatra.wishplay.ui
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.isSystemInDarkTheme
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -30,7 +32,8 @@ import com.jinatra.wishplay.ui.custom.CustomGameViewModel
 import com.jinatra.wishplay.ui.details.GameDetailsScreen
 import com.jinatra.wishplay.ui.details.GameDetailsViewModel
 import com.jinatra.wishplay.ui.navigation.Screen
-import com.jinatra.wishplay.ui.theme.AccentColor
+import com.jinatra.wishplay.ui.theme.LauncherIcon
+import com.jinatra.wishplay.ui.theme.ThemeFamily
 import com.jinatra.wishplay.ui.theme.WishPlayTheme
 import com.jinatra.wishplay.ui.welcome.WelcomeScreen
 import com.jinatra.wishplay.ui.welcome.WelcomeViewModel
@@ -43,6 +46,14 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var userPreferences: UserPreferences
 
+    private var iconFamily: ThemeFamily? = null
+
+    /** Swapped on the way out: changing the launcher entry while the app is on screen can close it. */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) iconFamily?.let { LauncherIcon.apply(this, it) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
@@ -50,9 +61,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val isOnboardingDone by userPreferences.isOnboardingDone.collectAsState(initial = null)
 
+            val familyKey by userPreferences.themeFamily.collectAsState(initial = null)
+            val mode by userPreferences.themeMode.collectAsState(initial = "system")
+            val family = ThemeFamily.fromKey(familyKey)
+            if (familyKey != null) androidx.compose.runtime.SideEffect { iconFamily = family }
+
             WishPlayTheme(
-                darkTheme = true,
-                accentColor = AccentColor.GOLD
+                darkTheme = when (mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() },
+                family = family
             ) {
                 val extraGameId = intent?.getStringExtra("extra_game_id")
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -96,8 +112,19 @@ fun WishPlayApp(
             .run {
                 val route = navController.currentBackStackEntryAsState().value?.destination?.route
                 val ground = com.jinatra.wishplay.ui.road.Ground
-                val top = if (route == Screen.Welcome.route || route == Screen.Main.route || route == "details/{gameId}")
-                    com.jinatra.wishplay.ui.road.edgeTint else ground
+                val tinted = route == Screen.Welcome.route || route == Screen.Main.route || route == "details/{gameId}"
+                val top = if (tinted) com.jinatra.wishplay.ui.road.edgeTint ?: ground else ground
+                // Dark icons only where the bar sits on a light ground, never on a full-colour screen.
+                val view = androidx.compose.ui.platform.LocalView.current
+                val light = ground.luminance() > .5f
+                androidx.compose.runtime.SideEffect {
+                    (view.context as? android.app.Activity)?.window?.let { window ->
+                        androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+                            isAppearanceLightStatusBars = light && !tinted
+                            isAppearanceLightNavigationBars = light && (!tinted || route == "details/{gameId}")
+                        }
+                    }
+                }
                 // The game page is tinted at the top only; its body ends on the plain ground.
                 val bottom = if (route == "details/{gameId}") ground else top
                 background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to top, .5f to top, .5f to bottom, 1f to bottom))

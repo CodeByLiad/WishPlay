@@ -1,5 +1,6 @@
 package com.jinatra.wishplay.ui.profile
 
+import com.jinatra.wishplay.ui.road.Ink
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -135,6 +136,9 @@ fun ProfileScreen(
 
     Box(Modifier.fillMaxSize()) {
         when (page) {
+            "appearance" -> RoadPage("Appearance", { page = "" }) {
+                item { AppearanceSection(uiState.themeFamily, uiState.themeMode, viewModel::setFamily, viewModel::setTheme) }
+            }
             "notifications" -> RoadPage("Notifications", { page = "" }) {
                 if (!uiState.isNotificationsAllowed) item {
                     CardBox {
@@ -165,7 +169,7 @@ fun ProfileScreen(
                 }
             }
             "games" -> RoadPage("Games and stores", { page = "" }) {
-                item { Text("Consoles you play", color = Color.White, style = MaterialTheme.typography.headlineMedium) }
+                item { Text("Consoles you play", color = Ink, style = MaterialTheme.typography.headlineMedium) }
                 item {
                     CardBox {
                         com.jinatra.wishplay.domain.model.Platform.entries.forEach { platform ->
@@ -202,7 +206,7 @@ fun ProfileScreen(
                         })
                     }
                 }
-                item { Text("Support the app", color = Color.White, style = MaterialTheme.typography.headlineMedium) }
+                item { Text("Support the app", color = Ink, style = MaterialTheme.typography.headlineMedium) }
                 item { DonationSection() }
             }
             else -> RoadPage("Settings", onBack) {
@@ -220,6 +224,7 @@ fun ProfileScreen(
                 }
                 item {
                     CardBox {
+                        LineRow("Appearance", note = "${com.jinatra.wishplay.ui.theme.ThemeFamily.fromKey(uiState.themeFamily).label} theme, light or dark", onClick = { page = "appearance" })
                         LineRow("Notifications", note = "What we tell you, and when", onClick = { page = "notifications" })
                         LineRow("Games and stores", note = "Consoles you play", onClick = { page = "games" })
                         LineRow("Your data", note = "Back up, import, privacy", onClick = { page = "data" })

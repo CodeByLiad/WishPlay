@@ -1,5 +1,6 @@
 package com.jinatra.wishplay.ui.welcome
 
+import com.jinatra.wishplay.ui.theme.OnColour
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -97,6 +98,7 @@ fun WelcomeScreen(
 @Composable
 private fun SetupPage(color: Color, content: @Composable ColumnScope.() -> Unit, actions: @Composable ColumnScope.() -> Unit) {
     SideEffect { edgeTint = color }
+    OnColour {
     BoxWithConstraints(Modifier.fillMaxSize().background(color)) {
         // Scrolls on short screens and with large text; otherwise the actions rest at the bottom.
         Column(
@@ -107,6 +109,7 @@ private fun SetupPage(color: Color, content: @Composable ColumnScope.() -> Unit,
             Column(content = content)
             Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = actions)
         }
+    }
     }
 }
 

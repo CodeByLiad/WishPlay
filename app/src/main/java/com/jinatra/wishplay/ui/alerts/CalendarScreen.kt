@@ -245,8 +245,8 @@ fun CalendarScreen(
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(
                                             when {
-                                                isSelected -> androidx.compose.ui.graphics.lerp(Color(0xFF17171F), WishPlayThemeColors.accent, .3f)
-                                                hasReleases -> Color(0xFF17171F)
+                                                isSelected -> androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainer, WishPlayThemeColors.accent, .3f)
+                                                hasReleases -> MaterialTheme.colorScheme.surfaceContainer
                                                 else -> Color.Transparent
                                             }
                                         )
@@ -270,7 +270,7 @@ fun CalendarScreen(
                                             fontWeight = if (hasReleases) FontWeight.Bold else FontWeight.Normal,
                                             color = when {
                                                 isSelected -> WishPlayThemeColors.accent
-                                                hasReleases -> Color.White
+                                                hasReleases -> MaterialTheme.colorScheme.onSurface
                                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                                             }
                                         )
@@ -379,7 +379,7 @@ fun CalendarScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xFF17171F))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
                                                 .padding(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
@@ -393,7 +393,7 @@ fun CalendarScreen(
 
                         GroupedItemContainer(
                             position = position,
-                            backgroundColor = Color(0xFF17171F),
+                            backgroundColor = MaterialTheme.colorScheme.surfaceContainer,
                             onClick = { onNavigateToDetails(game.id) }
                         ) {
                             Row(
@@ -406,7 +406,7 @@ fun CalendarScreen(
                                     modifier = Modifier
                                         .size(width = 46.dp, height = 48.dp)
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(androidx.compose.ui.graphics.lerp(Color(0xFF17171F), WishPlayThemeColors.accent, .22f)),
+                                        .background(androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainer, WishPlayThemeColors.accent, .22f)),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
@@ -414,7 +414,7 @@ fun CalendarScreen(
                                         text = day.toString(),
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 16.sp,
-                                        color = Color.White
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = monAbbr,
@@ -429,14 +429,14 @@ fun CalendarScreen(
                                         text = game.title,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
-                                        color = Color.White
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     val platStr = plats.joinToString(", ")
                                     val movedStr = if (game.movedFromDate != null) " · moved from ${game.movedFromDate}" else ""
                                     Text(
                                         text = "$platStr$movedStr",
                                         fontSize = 12.sp,
-                                        color = Color(0xFFC3C3CE)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -458,11 +458,11 @@ private fun MonthSheet(current: YearMonth, games: List<Game>, onDismiss: () -> U
         containerColor = com.jinatra.wishplay.ui.road.Raised
     ) {
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Jump to a month", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+            Text("Jump to a month", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ year-- }) { Icon(Icons.Default.ChevronLeft, "Previous year", tint = Color.White) }
-                Text("$year", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                IconButton({ year++ }) { Icon(Icons.Default.ChevronRight, "Next year", tint = Color.White) }
+                IconButton({ year-- }) { Icon(Icons.Default.ChevronLeft, "Previous year", tint = MaterialTheme.colorScheme.onSurface) }
+                Text("$year", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+                IconButton({ year++ }) { Icon(Icons.Default.ChevronRight, "Next year", tint = MaterialTheme.colorScheme.onSurface) }
             }
             (1..12).chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -472,11 +472,11 @@ private fun MonthSheet(current: YearMonth, games: List<Game>, onDismiss: () -> U
                         val picked = target == current
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                                .background(if (picked) Color.White else com.jinatra.wishplay.ui.road.Ground)
+                                .background(if (picked) MaterialTheme.colorScheme.primary else com.jinatra.wishplay.ui.road.Ground)
                                 .clickable { onPick(target) }.padding(vertical = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            val ink = if (picked) Color(0xFF08080A) else Color.White
+                            val ink = if (picked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                             Text(target.month.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US), color = ink, fontWeight = FontWeight.Bold)
                             Text(if (releases == 0) "\u00B7" else "$releases out", color = ink, fontSize = 12.sp)
                         }

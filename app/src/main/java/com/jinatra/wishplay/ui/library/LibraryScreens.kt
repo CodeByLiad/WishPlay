@@ -1,5 +1,7 @@
 package com.jinatra.wishplay.ui.library
 
+import androidx.compose.material3.MaterialTheme
+import com.jinatra.wishplay.ui.road.Ink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -37,9 +39,9 @@ private fun note(game: Game) = listOfNotNull(
 @Composable
 fun Choice(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.clip(CircleShape).background(if (selected) Color.White else Raised)
+        Modifier.clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary else Raised)
             .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp)
-    ) { Text(text, color = if (selected) Color(0xFF08080A) else Color.White, fontWeight = FontWeight.Bold) }
+    ) { Text(text, color = if (selected) MaterialTheme.colorScheme.onPrimary else Ink, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
@@ -72,7 +74,7 @@ fun MyGamesScreen(
                     row.forEach { game ->
                         Column(Modifier.weight(1f).clickable(role = Role.Button) { onOpenGame(game.id) }) {
                             Cover(game, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)))
-                            Text(game.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(game.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(game.playStatus.label + if (game.timesBeaten > 0) " · ${game.timesBeaten}×" else "", color = Muted, fontSize = 12.sp)
                         }
                     }
@@ -98,7 +100,7 @@ fun StatsScreen(games: List<Game>, onBack: () -> Unit) {
                     "Finishes in total" to games.sumOf { it.timesBeaten },
                     "Hours played" to games.sumOf { it.hoursPlayed },
                     "Games you own" to games.count { it.ownedOn.isNotEmpty() }
-                ).forEach { (label, value) -> LineRow(label) { Text("$value", color = Color.White, style = MaterialTheme.typography.headlineMedium) } }
+                ).forEach { (label, value) -> LineRow(label) { Text("$value", color = Ink, style = MaterialTheme.typography.headlineMedium) } }
             }
         }
         val stores = GAME_STORES.map { store -> store to games.count { store in it.ownedOn } }.filter { it.second > 0 }
@@ -110,7 +112,7 @@ fun StatsScreen(games: List<Game>, onBack: () -> Unit) {
 private fun Stepper(value: Int, label: String, onChange: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { onChange(-1) }, enabled = value > 0, modifier = Modifier.semantics { contentDescription = "One fewer: $label" }) { Text("−", fontSize = 24.sp) }
-        Text("$value", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+        Text("$value", color = Ink, style = MaterialTheme.typography.headlineMedium)
         TextButton(onClick = { onChange(1) }, modifier = Modifier.semantics { contentDescription = "One more: $label" }) { Text("+", fontSize = 24.sp) }
     }
 }
@@ -138,10 +140,10 @@ fun YoursCard(game: Game, update: ((Game) -> Game) -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 28.dp)) {
             when (open) {
                 Panel.STATUS -> {
-                    Text("Status of ${game.title}", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                    Text("Status of ${game.title}", color = Ink, style = MaterialTheme.typography.headlineMedium)
                     PlayStatus.entries.forEach { status ->
                         LineRow(status.label, onClick = { update { it.copy(playStatus = status) }; panel = null }) {
-                            if (game.playStatus == status) Text("✓", color = Color.White)
+                            if (game.playStatus == status) Text("✓", color = Ink)
                         }
                     }
                 }
@@ -149,12 +151,12 @@ fun YoursCard(game: Game, update: ((Game) -> Game) -> Unit) {
                     var hours by rememberSaveable { mutableStateOf(game.hoursPlayed.takeIf { it > 0 }?.toString().orEmpty()) }
                     var notes by rememberSaveable { mutableStateOf(game.playNotes) }
                     var rating by rememberSaveable { mutableIntStateOf(game.rating) }
-                    Text("Play history", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                    Text("Play history", color = Ink, style = MaterialTheme.typography.headlineMedium)
                     LineRow("Times beaten") { Stepper(game.timesBeaten, "times beaten", ::beat) }
                     Row {
                         (1..5).forEach { star ->
                             TextButton(onClick = { rating = if (rating == star) 0 else star }, modifier = Modifier.weight(1f).semantics { contentDescription = "$star stars" }) {
-                                Text("★", fontSize = 30.sp, color = if (star <= rating) Color(0xFFFFD34D) else Color(0xFF55555F))
+                                Text("★", fontSize = 30.sp, color = if (star <= rating) Color(0xFFFFD34D) else MaterialTheme.colorScheme.outline)
                             }
                         }
                     }
@@ -167,7 +169,7 @@ fun YoursCard(game: Game, update: ((Game) -> Game) -> Unit) {
                     }, Modifier.fillMaxWidth().padding(top = 14.dp))
                 }
                 Panel.OWNED -> {
-                    Text("Where you own it", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                    Text("Where you own it", color = Ink, style = MaterialTheme.typography.headlineMedium)
                     GAME_STORES.forEach { store ->
                         SwitchRow(store, store in game.ownedOn, { on -> update { it.copy(ownedOn = if (on) it.ownedOn + store else it.ownedOn - store) } })
                     }

@@ -17,7 +17,9 @@ Uninstalling without a backup deletes a guest's list.
 - Prices from Steam and other shops, deals, and a "did you buy it?" question when you come back.
 - Free games: current giveaways, with an optional daily alert.
 - Add-a-game, game page and calendar restyled, with jump to a month. Grouped Settings and new onboarding.
-- A new app icon. Unbounded and Onest fonts. The app is now dark only; accent colours were removed.
+- Nine themes (Black, Porcelain, Matcha, Lagoon, Saffron, Cinnabar, Wisteria, Blush and Graphite), each in dark and light, under Settings, Appearance.
+- A new app icon that takes your theme's colour after you leave the app. Some phones drop the home screen shortcut when it changes.
+- Unbounded and Onest fonts. The app is now light and dark; accent colours were removed.
 - A game no longer loses platforms after its page is opened.
 
 Package com.jinatra.wishplay, version code **10**.

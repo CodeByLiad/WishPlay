@@ -31,13 +31,14 @@ import coil.compose.AsyncImage
 import com.jinatra.wishplay.domain.model.Game
 import com.jinatra.wishplay.ui.components.WishPlaySwitch
 
-val Ground = Color(0xFF0B0B0F)
-val Raised = Color(0xFF17171F)
-val Muted = Color(0xFFC3C3CE)
-val Danger = Color(0xFFFF9B9B)
+val Ground: Color @Composable get() = MaterialTheme.colorScheme.background
+val Raised: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainer
+val Muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+val Ink: Color @Composable get() = MaterialTheme.colorScheme.onSurface
+val Danger: Color @Composable get() = MaterialTheme.colorScheme.error
 
 /** The colour behind the system bars, set by full-colour screens so they run edge to edge. */
-var edgeTint by mutableStateOf(Ground)
+var edgeTint by mutableStateOf<Color?>(null)
 
 /** A dark shade of the game's own colour, always deep enough for white text. */
 fun gameTint(hex: String): Color {
@@ -62,13 +63,13 @@ fun Cover(game: Game, modifier: Modifier = Modifier) {
 fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = true, danger: Boolean = false) {
     Box(
         modifier.clip(CircleShape)
-            .background(if (danger) Danger else if (filled) Color.White else Color(0xE6202028))
+            .background(if (danger) Danger else if (filled) MaterialTheme.colorScheme.primary else Color(0xE6202028))
             .clickable(role = Role.Button, onClick = onClick)
             .defaultMinSize(minHeight = 48.dp)
             .padding(horizontal = 20.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (filled || danger) Color(0xFF08080A) else Color.White, fontWeight = FontWeight.Bold)
+        Text(text, color = if (danger) MaterialTheme.colorScheme.onError else if (filled) MaterialTheme.colorScheme.onPrimary else Color.White, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -87,7 +88,7 @@ fun RoadPage(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)
             }
         }
         item {
-            Text(title, color = Color.White, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+            Text(title, color = Ink, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
         }
         content()
     }
@@ -110,7 +111,7 @@ fun LineRow(title: String, note: String? = null, onClick: (() -> Unit)? = null, 
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(title, color = Ink, fontWeight = FontWeight.SemiBold)
             if (note != null) Text(note, color = Muted, style = MaterialTheme.typography.bodySmall)
         }
         end()
@@ -130,7 +131,7 @@ fun GameLine(game: Game, note: String, onClick: () -> Unit, end: @Composable () 
     ) {
         Cover(game, Modifier.width(56.dp).height(76.dp).clip(RoundedCornerShape(12.dp)))
         Column(Modifier.weight(1f)) {
-            Text(game.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(game.title, color = Ink, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(note, color = Muted, style = MaterialTheme.typography.bodySmall)
         }
         end()

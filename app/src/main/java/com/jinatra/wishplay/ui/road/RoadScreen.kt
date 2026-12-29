@@ -1,5 +1,6 @@
 package com.jinatra.wishplay.ui.road
 
+import com.jinatra.wishplay.ui.theme.OnColour
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
@@ -89,6 +90,7 @@ fun RoadScreen(
     val tint by animateColorAsState(gameTint(focused?.game?.hueHex ?: "#1D3B8F"), label = "tint")
     SideEffect { edgeTint = tint }
 
+    OnColour {
     Box(Modifier.fillMaxSize().background(tint)) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.Top) {
@@ -156,6 +158,7 @@ fun RoadScreen(
             Pill("Free", onFree, filled = false)
             Pill("Add a game", onAddGame)
         }
+    }
     }
 
     if (state.showNotifPrimingSheet) {

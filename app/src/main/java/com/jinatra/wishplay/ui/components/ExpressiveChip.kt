@@ -1,5 +1,6 @@
 package com.jinatra.wishplay.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -20,8 +21,8 @@ fun ExpressiveChip(selected: Boolean, onClick: () -> Unit, modifier: Modifier = 
         leadingIcon = if (selected) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else leadingIcon,
         shape = RoundedCornerShape(50),
         border = null,
-        colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF17171F),
-            labelColor = Color.White, iconColor = Color.White,
+        colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            labelColor = MaterialTheme.colorScheme.onSurface, iconColor = MaterialTheme.colorScheme.onSurface,
             selectedContainerColor = accent, selectedLabelColor = WishPlayThemeColors.onAccent,
             selectedLeadingIconColor = WishPlayThemeColors.onAccent))
 }

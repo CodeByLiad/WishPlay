@@ -143,12 +143,12 @@ fun SearchScreen(
                     { IconButton(onClick = { inputState.clearText() }) { Icon(Icons.Default.Close, "Clear search") } }
                 } else null,
                 colors = androidx.compose.material3.TextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFF17171F),
-                    unfocusedContainerColor = Color(0xFF17171F),
-                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                    focusedPlaceholderColor = Color(0xFFC3C3CE), unfocusedPlaceholderColor = Color(0xFFC3C3CE),
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant, unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     focusedLeadingIconColor = customColors.accent, unfocusedLeadingIconColor = customColors.accent,
-                    focusedTrailingIconColor = Color(0xFFC3C3CE), unfocusedTrailingIconColor = Color(0xFFC3C3CE),
+                    focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     cursorColor = customColors.accent,
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
@@ -256,7 +256,7 @@ fun SearchScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(16.dp))
-                                            .background(Color(0xFF17171F))
+                                            .background(MaterialTheme.colorScheme.surfaceContainer)
                                             .clickable { inputState.setTextAndPlaceCursorAtEnd(p); viewModel.onSelectRecent(p) }
                                             .padding(horizontal = 12.dp, vertical = 8.dp)
                                     ) {
@@ -275,7 +275,7 @@ fun SearchScreen(
                                                 fontFamily = BodyFontFamily,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 14.sp,
-                                                color = Color.White
+                                                color = MaterialTheme.colorScheme.onSurface
                                             )
                                         }
                                     }
@@ -478,7 +478,7 @@ fun RecentSearchChip(
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF17171F))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
     ) {
         Row(
@@ -490,12 +490,12 @@ fun RecentSearchChip(
                 fontFamily = BodyFontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 14.sp,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.clickable { onSelect() }.padding(vertical = 12.dp)
             )
             IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Default.Close, contentDescription = "Remove $query",
-                    tint = Color(0xFFC3C3CE), modifier = Modifier.size(18.dp))
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -549,7 +549,7 @@ fun SearchResultRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF17171F))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
@@ -570,14 +570,14 @@ fun SearchResultRow(
                     fontFamily = DisplayFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 // Platforms and date on separate lines, so a long platform list never hides the date.
                 listOf("$sourceTag · $platformsText" to 2, releaseLabel to 1).forEach { (line, lines) ->
-                    Text(line, fontFamily = BodyFontFamily, fontSize = 13.sp, color = Color(0xFFC3C3CE),
+                    Text(line, fontFamily = BodyFontFamily, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = lines, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -591,7 +591,7 @@ fun SearchResultRow(
                     .clip(RoundedCornerShape(buttonCornerRadius))
                     .background(
                         if (game.inWishlist) customColors.accent
-                        else Color(0xFF2B2B36)
+                        else MaterialTheme.colorScheme.surfaceContainerHighest
                     )
                     .clickable(
                         enabled = !isUpdating,

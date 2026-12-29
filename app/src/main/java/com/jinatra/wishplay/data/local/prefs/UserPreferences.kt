@@ -16,7 +16,7 @@ class UserPreferences(private val context: Context) {
     private val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
     private val KEY_ROLE = stringPreferencesKey("user_role")
     private val KEY_THEME = stringPreferencesKey("theme_mode")
-    private val KEY_ACCENT = stringPreferencesKey("accent_color")
+    private val KEY_FAMILY = stringPreferencesKey("theme_family")
     private val KEY_PLATFORMS = stringSetPreferencesKey("preferred_platforms")
     private val KEY_REMINDER_LEAD = stringPreferencesKey("reminder_lead")
     private val KEY_NOTIF_ASKED = booleanPreferencesKey("notif_asked")
@@ -67,8 +67,8 @@ class UserPreferences(private val context: Context) {
         it[KEY_THEME] ?: "system"
     }
 
-    val accentColor: Flow<String> = context.dataStore.data.map {
-        it[KEY_ACCENT] ?: "gold"
+    val themeFamily: Flow<String> = context.dataStore.data.map {
+        it[KEY_FAMILY] ?: "black"
     }
 
     val preferredPlatforms: Flow<Set<String>> = context.dataStore.data.map {
@@ -99,8 +99,8 @@ class UserPreferences(private val context: Context) {
         context.dataStore.edit { it[KEY_THEME] = mode }
     }
 
-    suspend fun setAccentColor(accent: String) {
-        context.dataStore.edit { it[KEY_ACCENT] = accent }
+    suspend fun setThemeFamily(family: String) {
+        context.dataStore.edit { it[KEY_FAMILY] = family }
     }
 
     suspend fun setPreferredPlatforms(platforms: Set<String>) {

@@ -145,6 +145,7 @@ fun GameDetailsScreen(
             val tint = com.jinatra.wishplay.ui.road.gameTint(game.hueHex)
             androidx.compose.runtime.SideEffect { com.jinatra.wishplay.ui.road.edgeTint = tint }
             val headlineDays = game.daysUntilRelease()
+            com.jinatra.wishplay.ui.theme.OnColour {
             Column(
                 modifier = Modifier.fillMaxWidth().background(tint).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -206,6 +207,7 @@ fun GameDetailsScreen(
                 } else if (headlineDays != null) {
                     Text("Out now", style = MaterialTheme.typography.headlineMedium, color = Color.White)
                 }
+            }
             }
             uiState.error?.let {
                 Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant,

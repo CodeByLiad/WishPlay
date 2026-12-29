@@ -1,5 +1,6 @@
 package com.jinatra.wishplay.ui.store
 
+import com.jinatra.wishplay.ui.road.Ink
 import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
@@ -73,7 +74,7 @@ fun BuyScreen(viewModel: StoreViewModel, gameId: String, onBack: () -> Unit) {
                             note = if (offer.local) "Price in your country" + if (offer.discount > 0) " · ${offer.discount}% off" else ""
                             else "US price" + if (offer.discount > 0) " · ${offer.discount}% off" else "",
                             onClick = { visit(offer.store, offer.url) }
-                        ) { Text(offer.price + "  ›", color = Color.White, fontWeight = FontWeight.Bold) }
+                        ) { Text(offer.price + "  ›", color = Ink, fontWeight = FontWeight.Bold) }
                     }
                 }
             }
@@ -95,7 +96,7 @@ fun FreeScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
     val uri = LocalUriHandler.current
     LaunchedEffect(Unit) { viewModel.loadGiveaways() }
     RoadPage("Free games", onBack) {
-        item { Text("Claim once, keep forever", color = Color.White, style = MaterialTheme.typography.headlineMedium) }
+        item { Text("Claim once, keep forever", color = Ink, style = MaterialTheme.typography.headlineMedium) }
         val items = giveaways.items
         if (items == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         else if (items.isEmpty()) {
@@ -128,7 +129,7 @@ fun DealsScreen(viewModel: StoreViewModel, onBack: () -> Unit, onOpenGame: (Stri
         if (items == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         else if (items.isEmpty()) item { Text(if (sales.failed) "Deals did not load. Check your connection." else "None of your Steam games is on sale today.", color = Muted) }
         else items(items, key = { it.first.id }) { (game, offer) ->
-            GameLine(game, "${offer.discount}% off on Steam", { onOpenGame(game.id) }) { Text(offer.price, color = Color.White, fontWeight = FontWeight.Bold) }
+            GameLine(game, "${offer.discount}% off on Steam", { onOpenGame(game.id) }) { Text(offer.price, color = Ink, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -150,13 +151,13 @@ fun PurchaseQuestion(viewModel: StoreViewModel) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!choosing) {
-                Text(if (visit.free) "Did you claim ${visit.title}?" else "Did you buy ${visit.title}?", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                Text(if (visit.free) "Did you claim ${visit.title}?" else "Did you buy ${visit.title}?", color = Ink, style = MaterialTheme.typography.headlineMedium)
                 Pill(if (visit.free) "Yes, add to My games" else "Yes, I bought it", {
                     if (visit.free) viewModel.answer(visit.store) else choosing = true
                 }, Modifier.fillMaxWidth())
                 Pill("No", { viewModel.answer(null) }, Modifier.fillMaxWidth(), filled = false)
             } else {
-                Text("Where did you buy it?", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                Text("Where did you buy it?", color = Ink, style = MaterialTheme.typography.headlineMedium)
                 // A key shop sells a code that is normally used on Steam.
                 val first = if (visit.store in GAME_STORES) visit.store else "Steam"
                 (listOf(first) + (GAME_STORES - first)).forEach { store ->
