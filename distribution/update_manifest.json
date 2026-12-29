@@ -1,9 +1,9 @@
 {
-  "versionCode": 12,
-  "versionName": "1.7.0",
-  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.7.0/WishPlay-1.7.0-Jinatra.apk",
-  "sha256": "9be53864f22054e91426a13ad8cd8f1417afa6648ba7af443b4d5046d17a23eb",
+  "versionCode": 13,
+  "versionName": "1.8.0",
+  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.8.0/WishPlay-1.8.0-Jinatra.apk",
+  "sha256": "7ec5c6fd8d290804de65aed9dcfada660aa54cfe54650c22e5e900fd393c3f75",
   "minSupportedVersionCode": 1,
-  "releaseNotes": "Search now includes Wikipedia and GOG, adds a Search the web button, and undated games no longer show as released in 1900.",
-  "publishedAt": "2026-12-29T18:20:58Z"
+  "releaseNotes": "Redesigned game page and Free games screen, sale and beaten cards on My games, and one remove button.",
+  "publishedAt": "2026-12-29T19:17:30Z"
 }
