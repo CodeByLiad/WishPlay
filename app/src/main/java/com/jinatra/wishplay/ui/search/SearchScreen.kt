@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 package com.jinatra.wishplay.ui.search
 
+import androidx.compose.foundation.layout.FlowRow
+import com.jinatra.wishplay.ui.components.Dropdown
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -78,6 +80,7 @@ import com.jinatra.wishplay.ui.theme.DisplayFontFamily
 import com.jinatra.wishplay.ui.theme.WishPlayMotion
 import com.jinatra.wishplay.ui.theme.WishPlayThemeColors
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     viewModel: SearchViewModel,
@@ -155,32 +158,14 @@ fun SearchScreen(
                 onKeyboardAction = { viewModel.onSubmitSearch(); keyboardController?.hide() }
             )
 
-            // Platform Filter Chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                platforms.forEach { p ->
-                    val isSelected = uiState.selectedPlatform == p
-                    ExpressiveChip(
-                        selected = isSelected,
-                        onClick = { viewModel.onPlatformSelected(p) },
-                        leadingIcon = if (isSelected) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        } else null,
-                        label = platformShortNames[p] ?: p
-                    )
-                }
-            }
+            Dropdown(
+                label = "Platform",
+                value = platformShortNames[uiState.selectedPlatform] ?: uiState.selectedPlatform,
+                options = platforms.map { it to (platformShortNames[it] ?: it) },
+                isSelected = { it == uiState.selectedPlatform },
+                onPick = viewModel::onPlatformSelected,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+            )
 
             // Main Content Area
             LazyColumn(
@@ -218,11 +203,10 @@ fun SearchScreen(
                                     )
                                 }
 
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     uiState.recentSearches.forEach { r ->
                                         RecentSearchChip(
@@ -246,11 +230,10 @@ fun SearchScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 uiState.popularQueries.forEach { p ->
                                     Box(
@@ -422,7 +405,7 @@ fun SearchScreen(
                     Column {
                         Text("Sources · US stores and Nintendo Europe", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             listOf(
                                 "Google Play" to "https://play.google.com/store/apps/category/GAME",
                                 "RAWG" to "https://rawg.io",

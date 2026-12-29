@@ -1,5 +1,6 @@
 package com.jinatra.wishplay
 
+import androidx.compose.ui.test.onNodeWithTag
 import android.graphics.Bitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -86,6 +87,7 @@ class FeaturedPlaySearchTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 compose.waitUntil(15000) { compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithText("Add a game").performClick()
+                compose.onNodeWithTag("Platform").performClick()
                 compose.onNodeWithText("Android").performClick()
                 compose.onNode(hasSetTextAction()).performTextInput("off-road league online")
                 compose.waitUntil(15000) { compose.onAllNodesWithText("Offroad League Online").fetchSemanticsNodes().isNotEmpty() }

@@ -1,5 +1,6 @@
 package com.jinatra.wishplay
 
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -22,6 +23,7 @@ class SearchKeyboardRegressionTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             compose.waitUntil(15000) { compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Add a game").performClick()
+            compose.onNodeWithTag("Platform").performClick()
             compose.onNodeWithText("Android").performClick()
             compose.onNode(hasSetTextAction()).performClick()
             try { compose.waitUntil(5000) {

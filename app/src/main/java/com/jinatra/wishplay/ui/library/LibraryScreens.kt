@@ -1,5 +1,6 @@
 package com.jinatra.wishplay.ui.library
 
+import com.jinatra.wishplay.ui.components.Dropdown
 import androidx.compose.material3.MaterialTheme
 import com.jinatra.wishplay.ui.road.Ink
 import androidx.compose.foundation.background
@@ -59,12 +60,15 @@ fun MyGamesScreen(
 
     RoadPage("My games", onBack, action = { Pill(if (grid) "List view" else "Grid view", { grid = !grid }, filled = false) }) {
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Choice("All ${games.size}", filter == null) { filter = null }
-                PlayStatus.entries.forEach { status ->
-                    Choice("${status.label} ${games.count { it.playStatus == status }}", filter == status.name) { filter = status.name }
-                }
-            }
+            val statuses = listOf<Pair<String?, String>>(null to "All ${games.size}") +
+                PlayStatus.entries.map { status -> status.name to "${status.label} ${games.count { it.playStatus == status }}" }
+            Dropdown(
+                label = "Show",
+                value = statuses.first { it.first == filter }.second,
+                options = statuses,
+                isSelected = { it == filter },
+                onPick = { filter = it }
+            )
         }
         if (shown.isEmpty()) item {
             Text(if (games.isEmpty()) "No games yet. Add the first one." else "No games with this status yet.", color = Muted, modifier = Modifier.padding(vertical = 40.dp))

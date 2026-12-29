@@ -1,5 +1,6 @@
 package com.jinatra.wishplay
 
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -23,13 +24,15 @@ class ConsoleDiscoveryUiTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitUntil(20000) { compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Add a game").performClick()
-            compose.onNodeWithText("PS5").performScrollTo().performClick()
+            compose.onNodeWithTag("Platform").performClick()
+            compose.onNodeWithText("PS5").performClick()
             compose.onNode(hasSetTextAction()).performTextInput("Astro Bot")
             compose.waitUntil(20000) { compose.onAllNodesWithText("ASTRO BOT").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("ASTRO BOT").performClick()
             compose.waitUntil(20000) { compose.onAllNodesWithText("2024-09-06", substring = true).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Back").performClick()
-            compose.onNodeWithText("Switch 2").performScrollTo().performClick()
+            compose.onNodeWithTag("Platform").performClick()
+            compose.onNodeWithText("Switch 2").performClick()
             compose.onNode(hasSetTextAction()).performTextReplacement("Mario Kart World")
             compose.waitUntil(20000) { compose.onAllNodesWithText("Mario Kart World", useUnmergedTree = false).fetchSemanticsNodes().size > 1 }
             compose.onAllNodesWithText("Mario Kart World").filter(!hasSetTextAction()).onFirst().performClick()

@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package com.jinatra.wishplay.ui.details
 
+import com.jinatra.wishplay.ui.components.Dropdown
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -286,26 +287,15 @@ fun GameDetailsScreen(
                 }
             }
 
-            // 5. Platform Switcher Chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                game.platforms.keys.forEach { p ->
-                    val isSelected = uiState.selectedPlatform == p
-                    ExpressiveChip(
-                        selected = isSelected,
-                        onClick = { viewModel.selectPlatform(p) },
-                        leadingIcon = if (isSelected) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null,
-                        label = p
-                    )
-                }
-            }
+            // 5. Platform switcher
+            if (game.platforms.size > 1) Dropdown(
+                label = "Platform",
+                value = uiState.selectedPlatform ?: "Choose",
+                options = game.platforms.keys.map { it to it },
+                isSelected = { it == uiState.selectedPlatform },
+                onPick = viewModel::selectPlatform,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -334,14 +324,13 @@ fun GameDetailsScreen(
                     Text("Platforms to track", style = MaterialTheme.typography.headlineMedium)
                     Text("Only selected platforms send reminders.", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ExpressiveChip(selected = game.trackedPlatforms == null,
-                            onClick = { viewModel.trackPlatforms(null) }, label = "All platforms")
-                        game.platforms.keys.forEach { platform ->
-                            ExpressiveChip(selected = game.trackedPlatforms?.contains(platform) == true,
-                                onClick = { viewModel.trackPlatforms(platform) }, label = platform)
-                        }
-                    }
+                    Dropdown(
+                        label = "Remind me for",
+                        value = game.trackedPlatforms?.joinToString(", ") ?: "All platforms",
+                        options = listOf<Pair<String?, String>>(null to "All platforms") + game.platforms.keys.map { it to it },
+                        isSelected = { if (it == null) game.trackedPlatforms == null else game.trackedPlatforms?.contains(it) == true },
+                        onPick = viewModel::trackPlatforms
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))

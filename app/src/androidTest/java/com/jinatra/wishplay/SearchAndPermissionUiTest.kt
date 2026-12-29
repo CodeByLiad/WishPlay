@@ -1,5 +1,6 @@
 package com.jinatra.wishplay
 
+import androidx.compose.ui.test.onNodeWithTag
 import android.graphics.Bitmap
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.*
@@ -37,6 +38,7 @@ class SearchAndPermissionUiTest {
         try { ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitUntil(20000) { compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Add a game").performClick()
+            compose.onNodeWithTag("Platform").performClick()
             compose.onNodeWithText("Android").performClick()
             compose.onNode(hasSetTextAction()).performTextInput("one piece")
             compose.waitUntil(20000) { compose.onAllNodesWithText("ONE PIECE Bounty Rush").fetchSemanticsNodes().isNotEmpty() }
@@ -61,9 +63,11 @@ class SearchAndPermissionUiTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitUntil(20000) { compose.onAllNodesWithText("Continue as guest").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Continue as guest").performClick()
+            compose.onNodeWithTag("Platform").performClick()
             compose.onNodeWithText("PC").performClick()
+            compose.onNodeWithTag("Platform").performClick()
             compose.onNodeWithText("PS5").performClick()
-            compose.onNodeWithText("PS5").assertIsOn()
+            compose.onNodeWithText("Platform: PS5").assertExists()
             screenshot("platform-icons-light")
             runBlocking { prefs.setThemeMode("dark") }
             compose.waitForIdle()
