@@ -53,20 +53,3 @@ val SuccessGreenDark = Color(0xFF7ED3A4)
 val SuccessGreenContainerDark = Color(0xFF0F3D27)
 val TrackDark = Color(0xFF3A3657)
 val ScrimDark = Color(0x99000000)
-
-// Accent colors, available to everyone (default: Gold).
-enum class AccentColor(
-    val color: Color,
-    val onColor: Color,
-    val label: String
-) {
-    GOLD(Color(0xFFFFB938), Color(0xFF2B1C00), "Gold"),
-    VIOLET(Color(0xFFB9A8FF), Color(0xFF21105E), "Violet"),
-    TEAL(Color(0xFF6ED6C4), Color(0xFF00382F), "Teal"),
-    CORAL(Color(0xFFFF9E8A), Color(0xFF4A0E00), "Coral");
-
-    companion object {
-        fun fromKey(key: String): AccentColor =
-            entries.find { it.name.equals(key, ignoreCase = true) } ?: GOLD
-    }
-}

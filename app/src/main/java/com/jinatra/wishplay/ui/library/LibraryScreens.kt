@@ -1,0 +1,185 @@
+package com.jinatra.wishplay.ui.library
+
+import com.jinatra.wishplay.ui.components.Dropdown
+import androidx.compose.material3.MaterialTheme
+import com.jinatra.wishplay.ui.road.Ink
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.jinatra.wishplay.domain.model.GAME_STORES
+import com.jinatra.wishplay.domain.model.Game
+import com.jinatra.wishplay.domain.model.PlayStatus
+import com.jinatra.wishplay.ui.road.*
+
+private fun note(game: Game) = listOfNotNull(
+    game.playStatus.label,
+    game.timesBeaten.takeIf { it > 0 }?.let { "beaten ${it}×" },
+    game.ownedOn.takeIf { it.isNotEmpty() }?.joinToString(", ")
+).joinToString(" · ")
+
+@Composable
+fun Choice(text: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary else Raised)
+            .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp)
+    ) { Text(text, color = if (selected) MaterialTheme.colorScheme.onPrimary else Ink, fontWeight = FontWeight.Bold) }
+}
+
+@Composable
+fun MyGamesScreen(
+    games: List<Game>,
+    onBack: () -> Unit,
+    onOpenGame: (String) -> Unit,
+    onAddGame: () -> Unit,
+    onStats: () -> Unit,
+    onDeals: () -> Unit
+) {
+    var grid by rememberSaveable { mutableStateOf(true) }
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    val shown = games.filter { filter == null || it.playStatus.name == filter }.sortedBy { it.orderIndex }
+
+    RoadPage("My games", onBack, action = { Pill(if (grid) "List view" else "Grid view", { grid = !grid }, filled = false) }) {
+        item {
+            val statuses = listOf<Pair<String?, String>>(null to "All ${games.size}") +
+                PlayStatus.entries.map { status -> status.name to "${status.label} ${games.count { it.playStatus == status }}" }
+            Dropdown(
+                label = "Show",
+                value = statuses.first { it.first == filter }.second,
+                options = statuses,
+                isSelected = { it == filter },
+                onPick = { filter = it }
+            )
+        }
+        if (shown.isEmpty()) item {
+            Text(if (games.isEmpty()) "No games yet. Add the first one." else "No games with this status yet.", color = Muted, modifier = Modifier.padding(vertical = 40.dp))
+        } else if (grid) {
+            items(shown.chunked(3)) { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { game ->
+                        Column(Modifier.weight(1f).clickable(role = Role.Button) { onOpenGame(game.id) }) {
+                            Cover(game, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)))
+                            Text(game.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(game.playStatus.label + if (game.timesBeaten > 0) " · ${game.timesBeaten}×" else "", color = Muted, fontSize = 12.sp)
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        } else {
+            items(shown, key = { it.id }) { game -> GameLine(game, note(game), { onOpenGame(game.id) }) }
+        }
+        item { Pill("Deals on your games", onDeals, Modifier.fillMaxWidth(), filled = false) }
+        item { Pill("Your stats", onStats, Modifier.fillMaxWidth(), filled = false) }
+        item { Pill("Add a game", onAddGame, Modifier.fillMaxWidth()) }
+    }
+}
+
+@Composable
+fun StatsScreen(games: List<Game>, onBack: () -> Unit) {
+    RoadPage("Your stats", onBack) {
+        item {
+            CardBox {
+                listOf(
+                    "Games beaten" to games.count { it.timesBeaten > 0 },
+                    "Finishes in total" to games.sumOf { it.timesBeaten },
+                    "Hours played" to games.sumOf { it.hoursPlayed },
+                    "Games you own" to games.count { it.ownedOn.isNotEmpty() }
+                ).forEach { (label, value) -> LineRow(label) { Text("$value", color = Ink, style = MaterialTheme.typography.headlineMedium) } }
+            }
+        }
+        val stores = GAME_STORES.map { store -> store to games.count { store in it.ownedOn } }.filter { it.second > 0 }
+        if (stores.isNotEmpty()) item { CardBox { stores.forEach { (store, count) -> LineRow(store) { Text("$count", color = Muted) } } } }
+    }
+}
+
+@Composable
+private fun Stepper(value: Int, label: String, onChange: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { onChange(-1) }, enabled = value > 0, modifier = Modifier.semantics { contentDescription = "One fewer: $label" }) { Text("−", fontSize = 24.sp) }
+        Text("$value", color = Ink, style = MaterialTheme.typography.headlineMedium)
+        TextButton(onClick = { onChange(1) }, modifier = Modifier.semantics { contentDescription = "One more: $label" }) { Text("+", fontSize = 24.sp) }
+    }
+}
+
+private enum class Panel { STATUS, HISTORY, OWNED }
+
+/** The player's own details for one game: status, finishes, history and where the copy lives. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun YoursCard(game: Game, update: ((Game) -> Game) -> Unit) {
+    var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
+    fun beat(delta: Int) = update {
+        val times = (it.timesBeaten + delta).coerceAtLeast(0)
+        val status = if (delta > 0 && it.playStatus in listOf(PlayStatus.WISHLIST, PlayStatus.BACKLOG)) PlayStatus.PLAYED else it.playStatus
+        it.copy(timesBeaten = times, playStatus = status)
+    }
+    CardBox {
+        LineRow("Status: ${game.playStatus.label}", onClick = { panel = Panel.STATUS })
+        LineRow("Times beaten") { Stepper(game.timesBeaten, "times beaten", ::beat) }
+        LineRow("Play history and rating", onClick = { panel = Panel.HISTORY })
+        LineRow("Own it on: ${game.ownedOn.joinToString(", ").ifEmpty { "not yet" }}", onClick = { panel = Panel.OWNED })
+    }
+    val open = panel ?: return
+    ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = Raised) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 28.dp)) {
+            when (open) {
+                Panel.STATUS -> {
+                    Text("Status of ${game.title}", color = Ink, style = MaterialTheme.typography.headlineMedium)
+                    PlayStatus.entries.forEach { status ->
+                        LineRow(status.label, onClick = { update { it.copy(playStatus = status) }; panel = null }) {
+                            if (game.playStatus == status) Text("✓", color = Ink)
+                        }
+                    }
+                }
+                Panel.HISTORY -> {
+                    var hours by rememberSaveable { mutableStateOf(game.hoursPlayed.takeIf { it > 0 }?.toString().orEmpty()) }
+                    var notes by rememberSaveable { mutableStateOf(game.playNotes) }
+                    var rating by rememberSaveable { mutableIntStateOf(game.rating) }
+                    Text("Play history", color = Ink, style = MaterialTheme.typography.headlineMedium)
+                    LineRow("Times beaten") { Stepper(game.timesBeaten, "times beaten", ::beat) }
+                    Row {
+                        (1..5).forEach { star ->
+                            TextButton(onClick = { rating = if (rating == star) 0 else star }, modifier = Modifier.weight(1f).semantics { contentDescription = "$star stars" }) {
+                                Text("★", fontSize = 30.sp, color = if (star <= rating) Color(0xFFFFD34D) else MaterialTheme.colorScheme.outline)
+                            }
+                        }
+                    }
+                    OutlinedTextField(hours, { value -> hours = value.filter(Char::isDigit).take(6) }, label = { Text("Hours played") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                    OutlinedTextField(notes, { notes = it.take(20_000) }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 3)
+                    Pill("Save", {
+                        update { it.copy(hoursPlayed = hours.toIntOrNull() ?: 0, playNotes = notes, rating = rating) }
+                        panel = null
+                    }, Modifier.fillMaxWidth().padding(top = 14.dp))
+                }
+                Panel.OWNED -> {
+                    Text("Where you own it", color = Ink, style = MaterialTheme.typography.headlineMedium)
+                    GAME_STORES.forEach { store ->
+                        SwitchRow(store, store in game.ownedOn, { on -> update { it.copy(ownedOn = if (on) it.ownedOn + store else it.ownedOn - store) } })
+                    }
+                    Pill("Done", { panel = null }, Modifier.fillMaxWidth().padding(top = 10.dp))
+                }
+            }
+        }
+    }
+}

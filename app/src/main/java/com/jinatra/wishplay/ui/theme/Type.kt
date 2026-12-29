@@ -7,44 +7,44 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-// Display font family (Bricolage Grotesque) & Body font family (Figtree)
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-private fun spaceGrotesk(weight: FontWeight) = androidx.compose.ui.text.font.Font(
-    com.jinatra.wishplay.R.font.space_grotesk, weight,
-    variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
-        androidx.compose.ui.text.font.FontVariation.weight(weight.weight)))
+private fun variable(res: Int): FontFamily = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map { weight ->
+        androidx.compose.ui.text.font.Font(res, weight, variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(weight.weight)))
+    })
 
-/** Space Grotesk (variable, OFL) for display and body text. */
-val DisplayFontFamily = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map(::spaceGrotesk))
-val BodyFontFamily = DisplayFontFamily
+/** Unbounded for headings and big numbers, Onest for everything else (both variable, OFL). */
+val DisplayFontFamily = variable(com.jinatra.wishplay.R.font.unbounded)
+val BodyFontFamily = variable(com.jinatra.wishplay.R.font.onest)
 
 private val BaseTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.ExtraBold, // 800
-        fontSize = 36.sp,
-        lineHeight = 37.sp,
+        fontSize = 31.sp,
+        lineHeight = 36.sp,
         letterSpacing = (-0.03).em
     ),
     headlineLarge = TextStyle(
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.ExtraBold, // 800
-        fontSize = 28.sp,
+        fontSize = 24.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.025).em
     ),
     headlineMedium = TextStyle(
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.Bold, // 700
-        fontSize = 19.sp,
+        fontSize = 17.sp,
         lineHeight = 23.sp,
         letterSpacing = (-0.01).em
     ),
     headlineSmall = TextStyle(
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 17.sp,
-        lineHeight = 22.sp,
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
         letterSpacing = (-0.01).em
     ),
     bodyLarge = TextStyle(
@@ -90,7 +90,7 @@ private val BaseTypography = Typography(
 val WishPlayTypography = BaseTypography.copy(
     displayMedium = BaseTypography.displayMedium.copy(fontFamily = DisplayFontFamily, fontWeight = FontWeight.ExtraBold),
     displaySmall = BaseTypography.displaySmall.copy(fontFamily = DisplayFontFamily, fontWeight = FontWeight.ExtraBold),
-    titleLarge = BaseTypography.titleLarge.copy(fontFamily = DisplayFontFamily, fontWeight = FontWeight.Bold),
-    titleMedium = BaseTypography.titleMedium.copy(fontFamily = DisplayFontFamily, fontWeight = FontWeight.SemiBold),
-    titleSmall = BaseTypography.titleSmall.copy(fontFamily = DisplayFontFamily, fontWeight = FontWeight.SemiBold)
+    titleLarge = BaseTypography.titleLarge.copy(fontFamily = DisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 19.sp),
+    titleMedium = BaseTypography.titleMedium.copy(fontFamily = BodyFontFamily, fontWeight = FontWeight.SemiBold),
+    titleSmall = BaseTypography.titleSmall.copy(fontFamily = BodyFontFamily, fontWeight = FontWeight.SemiBold)
 )

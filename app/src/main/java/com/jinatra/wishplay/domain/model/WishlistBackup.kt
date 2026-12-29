@@ -34,6 +34,8 @@ object WishlistBackupCodec {
             require(game.logoUrl == null || game.logoUrl.startsWith("https://")) { "Backup artwork must use HTTPS." }
             require(game.releaseEvidence.size <= 100 && game.releaseEvidence.values.all { it.size <= 10 } &&
                 game.releaseEvidence.values.flatten().all { it.source.length in 1..100 && it.url.length <= 2000 && it.url.startsWith("https://") && (it.date == null || validReleaseDate(it.date) != null) }) { "A game has invalid release sources." }
+            require(game.timesBeaten in 0..999 && game.hoursPlayed in 0..100_000 && game.rating in 0..5 &&
+                game.playNotes.length <= 20_000 && game.ownedOn.size <= 50 && game.ownedOn.all { it.length in 1..60 }) { "A game has invalid play details." }
             require(game.customNotes.orEmpty().length <= 20_000 && game.about.orEmpty().length <= 100_000) { "A game description is too long." }
         }
         return backup

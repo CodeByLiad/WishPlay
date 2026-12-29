@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import com.jinatra.wishplay.data.local.entity.GameEntity
 import com.jinatra.wishplay.data.local.entity.GameWithWishlist
+import com.jinatra.wishplay.data.local.entity.LibraryEntryEntity
 import com.jinatra.wishplay.data.local.entity.WishlistItemEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -81,4 +82,16 @@ interface WishlistDao {
 
     @Query("DELETE FROM wishlist")
     suspend fun clearAllWishlist()
+
+    @Query("UPDATE wishlist SET updatedAt = :updatedAt, syncStatus = 'PENDING_UPDATE' WHERE gameId = :gameId AND deletedAt IS NULL")
+    suspend fun markChanged(gameId: String, updatedAt: Long = System.currentTimeMillis())
+
+    @Upsert
+    suspend fun saveLibraryEntry(entry: LibraryEntryEntity)
+
+    @Query("SELECT * FROM library WHERE gameId = :gameId")
+    suspend fun getLibraryEntry(gameId: String): LibraryEntryEntity?
+
+    @Query("DELETE FROM library")
+    suspend fun clearLibrary()
 }

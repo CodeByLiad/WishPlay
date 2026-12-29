@@ -11,14 +11,13 @@
     <string name="console_reqs">Runs on any %1$s. No extra hardware needed.</string>
     
     <!-- Onboarding -->
-    <string name="onboarding_headline">Never miss\na game drop.</string>
-    <string name="onboarding_subtitle">Save the games you want, on any platform, and get a heads-up before they release.</string>
-    <string name="onboarding_note">Takes about 30 seconds to set up. You can change all of it later.</string>
+    <string name="onboarding_headline">Never miss\na game drop</string>
+    <string name="onboarding_subtitle">One road for every release you are waiting for.</string>
     <string name="continue_with_google">Continue with Google</string>
     <string name="continue_as_guest">Continue as guest</string>
     <string name="guest_note">As a guest, your list stays on this phone. Sign in any time to sync it.</string>
-    <string name="step_platforms_title">Which platforms do you play on?</string>
-    <string name="step_platforms_subtitle">Search and your wishlist start filtered to these. Pick as many as you like.</string>
+    <string name="step_platforms_title">Where do you play?</string>
+    <string name="step_platforms_subtitle">Pick as many as you like. You can change them in Settings.</string>
     <string name="step_lead_title">How early should we tap you?</string>
     <string name="step_lead_subtitle">You always get an alert on release day. This is the extra heads-up before it.</string>
     <string name="skip">Skip</string>

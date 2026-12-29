@@ -60,6 +60,7 @@ class BackupRepository @Inject constructor(
             val order = dao.getMaxOrderIndex() ?: 0
             additions.forEachIndexed { index, game ->
                 dao.insertGame(game.toEntity())
+                dao.saveLibraryEntry(game.toLibraryEntry())
                 dao.insertWishlistItem(WishlistItemEntity(gameId = game.id, alertEnabled = game.alertEnabled,
                     priceAlertEnabled = game.priceAlertEnabled, orderIndex = order + index + 1,
                     addedAt = now, updatedAt = now, syncStatus = if (role == "guest") "LOCAL" else "PENDING_INSERT",

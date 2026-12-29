@@ -32,7 +32,7 @@ object DatabaseModule {
             "wishplay_secure.db"
         )
             .openHelperFactory(factory)
-            .addMigrations(com.jinatra.wishplay.data.local.db.MIGRATION_4_5)
+            .addMigrations(com.jinatra.wishplay.data.local.db.MIGRATION_4_5, com.jinatra.wishplay.data.local.db.MIGRATION_5_6)
             .build()
     }
 

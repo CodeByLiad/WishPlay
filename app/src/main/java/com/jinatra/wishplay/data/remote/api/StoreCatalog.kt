@@ -31,6 +31,12 @@ internal class StoreCatalog(client: OkHttpClient) {
         return parseSteamPage(json("https://store.steampowered.com/search/results/?term=${URLEncoder.encode(query.trim(), "UTF-8")}&start=$start&count=50&category1=998&infinite=1&json=1&l=english&cc=us"))
     }
 
+    /** Steam's "popular upcoming" list. */
+    suspend fun upcomingSteamPage(page: Int): GameSearchPage {
+        val start = (page.coerceAtLeast(1) - 1) * 50
+        return parseSteamPage(json("https://store.steampowered.com/search/results/?filter=popularcomingsoon&start=$start&count=50&category1=998&infinite=1&json=1&l=english&cc=us"))
+    }
+
     internal fun parseSteamPage(json: JSONObject): GameSearchPage {
         if (json.optInt("success") != 1) throw java.io.IOException("Steam search is unavailable")
         val html = json.getString("results_html")

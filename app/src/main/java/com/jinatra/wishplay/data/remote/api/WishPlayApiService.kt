@@ -47,6 +47,9 @@ interface WishPlayApiService {
     suspend fun getGameDetails(id: String, titleHint: String?): GameDto? = getGameDetails(id)
 }
 
+/** Passed as the search text to list games that are not out yet. */
+const val UPCOMING_QUERY = "\u0001upcoming"
+
 @Singleton
 class WishPlayApiServiceImpl @Inject constructor(
     client: OkHttpClient
@@ -59,6 +62,7 @@ class WishPlayApiServiceImpl @Inject constructor(
     private val microsoft = MicrosoftCatalog(this.client)
     private val playStation = PlayStationCatalog(this.client)
     private val epic = EpicCatalog(this.client)
+    private val wikidata = WikidataCatalog(this.client)
 
     // RAWG Live Video Game Database API
     private val rawgApiKey = "0daeeb89a3e440e7864d61b5e2a94d26"
@@ -100,6 +104,12 @@ class WishPlayApiServiceImpl @Inject constructor(
                     warnings = listOf("Saved results. Checking for updates…")))
             }
             val sources = linkedMapOf<String, suspend () -> GameSearchPage>()
+            val upcoming = query == UPCOMING_QUERY
+            if (upcoming) {
+                if (platform != "Switch 2") sources["RAWG"] = { searchRawgPage("", platform, page, upcoming = true) }
+                if (page == 1) sources["Wikidata"] = { GameSearchPage(wikidata.upcoming(platform)) }
+                if (platform in listOf("All", "PC")) sources["Steam"] = { stores.upcomingSteamPage(page) }
+            } else {
             if (platform != "Switch 2") sources["RAWG"] = { searchRawgPage(query, platform, page) }
             if (platform in listOf("All", "Switch", "Switch 2")) sources["Nintendo"] = { nintendo.search(query, platform, page) }
             if (platform in listOf("All", "PS4", "PS5")) sources["PlayStation Store"] = { playStation.search(query, platform, page) }
@@ -111,6 +121,9 @@ class WishPlayApiServiceImpl @Inject constructor(
                 if (platform in listOf("All", "PC")) sources["Steam"] = { GameSearchPage(stores.searchSteam(query)) }
                 if (platform in listOf("All", "iOS")) sources["App Store"] = { GameSearchPage(stores.searchApple(query)) }
                 if (platform in listOf("All", "Android")) sources["Google Play"] = { GameSearchPage(googlePlay.search(query)) }
+            }
+            // Last, so these entries without artwork list below the stores' results.
+            if (query.isNotBlank() && page == 1) sources["Wikidata"] = { GameSearchPage(wikidata.search(query, platform)) }
             }
             val responses = linkedMapOf<String, Result<GameSearchPage>>()
             val lock = Mutex()
@@ -127,7 +140,15 @@ class WishPlayApiServiceImpl @Inject constructor(
                     val base = responses["RAWG"]?.getOrNull()?.games.orEmpty()
                     val additions = sources.keys.filter { it != "RAWG" }.flatMap { responses[it]?.getOrNull()?.games.orEmpty() }
                     val queryKey = catalogTitleKey(query)
-                    val games = mergeVerifiedListings(base + additions).sortedBy { game ->
+                    val merged = mergeVerifiedListings(base + additions)
+                    val today = java.time.LocalDate.now().toString()
+                    val games = if (upcoming) merged
+                        // Coming soon keeps each source's own order (most wanted first) and drops
+                        // anything already out on the chosen platform.
+                        .filter { game -> game.platforms.filterKeys { platform == "All" || it == platform }.values
+                            .filterNotNull().let { dates -> dates.isEmpty() || dates.any { it >= today } } }
+                        .distinctBy { catalogTitleKey(it.title) }
+                    else merged.sortedBy { game ->
                         val title = catalogTitleKey(game.title)
                         when { queryKey.isBlank() || title == queryKey -> 0
                             title.startsWith(queryKey) -> 1; title.contains(queryKey) -> 2; else -> 3 }
@@ -138,7 +159,8 @@ class WishPlayApiServiceImpl @Inject constructor(
                         }
                         val warnings = (groups.mapNotNull { (name, members) ->
                             when {
-                                members.none { responses[it]?.isFailure == true } -> null
+                                // Wikidata only adds to the stores, so its failure is not worth a notice.
+                                name == "Wikidata" || members.none { responses[it]?.isFailure == true } -> null
                                 members.any { responses[it]?.isSuccess == true } -> "$name search is limited; some results could not load."
                                 name == "RAWG" -> "RAWG is unavailable; showing store results."
                                 else -> "$name is unavailable; other results are still shown."
@@ -165,12 +187,16 @@ class WishPlayApiServiceImpl @Inject constructor(
         query: String,
         platform: String,
         page: Int,
-        httpClient: OkHttpClient = client
+        httpClient: OkHttpClient = client,
+        upcoming: Boolean = false
     ): GameSearchPage = withContext(Dispatchers.IO) {
         val q = query.trim()
         val platformFilter = mapPlatformToRawgId(platform)
 
-        val url = if (q.isNotBlank()) {
+        val url = if (upcoming) {
+            val today = java.time.LocalDate.now()
+            "$rawgBaseUrl/games?key=$rawgApiKey&dates=$today,${today.plusYears(2)}&ordering=-added&page_size=40&page=$page$platformFilter"
+        } else if (q.isNotBlank()) {
             val encodedQ = URLEncoder.encode(q, "UTF-8")
             "$rawgBaseUrl/games?key=$rawgApiKey&search=$encodedQ&page_size=40&page=$page$platformFilter"
         } else {
@@ -199,6 +225,7 @@ class WishPlayApiServiceImpl @Inject constructor(
 
     override suspend fun getGameDetails(id: String): GameDto? = withContext(Dispatchers.IO) {
         if (id.startsWith("epic_")) return@withContext epic.cachedDetails(id)
+        if (id.startsWith("wd_")) return@withContext wikidata.details(id)
         if (id.startsWith("nintendo_")) return@withContext nintendo.details(id)
         if (id.startsWith("microsoft_")) return@withContext microsoft.details(id)
         if (id.startsWith("ps_")) return@withContext playStation.details(id)
@@ -302,6 +329,16 @@ class WishPlayApiServiceImpl @Inject constructor(
             }
         }
 
+        // RAWG often dates an unreleased game as a whole and leaves its platforms blank. It writes
+        // 31 December when only the year is known.
+        val announced = validReleaseDate(gameObj.optString("released", ""))
+            ?.takeIf { !gameObj.optBoolean("tba") && it >= java.time.LocalDate.now().toString() }
+        val yearOnly = announced?.takeIf { it.endsWith("-12-31") }?.take(4)?.toIntOrNull()
+        if (announced != null) platformsMap.keys.toList().forEach { name ->
+            if (yearOnly != null && platformsMap[name] == announced) platformsMap[name] = null
+            else if (yearOnly == null && platformsMap[name] == null) platformsMap[name] = announced
+        }
+
         val shapeKeys = listOf("c9", "c4", "c12", "c6", "sq")
         val hueColors = listOf("#1F7A6E", "#B8325F", "#3A48B8", "#A3441F", "#4A6630", "#5B3FA8", "#0F6A80", "#8C3B2E")
         val shapeKey = shapeKeys[Math.floorMod(title.hashCode(), shapeKeys.size)]
@@ -332,7 +369,7 @@ class WishPlayApiServiceImpl @Inject constructor(
                 SystemRequirementsDto(min = parsedMinReq, rec = parsedRecReq)
             } else null,
             price = null,
-            expectedYear = null,
+            expectedYear = yearOnly?.toString(),
             progress = (rating / 5.0f).coerceIn(0.2f, 0.98f)
         )
     }

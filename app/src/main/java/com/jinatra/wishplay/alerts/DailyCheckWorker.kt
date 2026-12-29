@@ -34,6 +34,7 @@ interface DailyCheckWorkerEntryPoint {
     fun alertScheduler(): AlertScheduler
     fun apiService(): WishPlayApiService
     fun userPreferences(): UserPreferences
+    fun storeDeals(): com.jinatra.wishplay.data.remote.api.StoreDeals
 }
 
 class DailyCheckWorker(
@@ -65,6 +66,15 @@ class DailyCheckWorker(
         val reminderLead = userPreferences.reminderLead.first()
         val alertRelease = userPreferences.alertRelease.first()
         val alertCountdown = userPreferences.alertCountdown.first()
+
+        if (userPreferences.alertFree.first()) {
+            ep.storeDeals().giveaways()?.let { current ->
+                val seen = userPreferences.seenGiveaways.first()
+                val fresh = current.filter { it.id.toString() !in seen }
+                if (fresh.isNotEmpty()) NotificationHelper.postFreeGamesNotification(context, fresh.map { it.title })
+                userPreferences.setSeenGiveaways(current.map { it.id.toString() }.toSet())
+            }
+        }
 
         val wishlist = wishlistDao.getWishlistSync()
 

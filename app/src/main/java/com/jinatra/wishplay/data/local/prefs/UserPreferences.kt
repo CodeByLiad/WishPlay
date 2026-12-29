@@ -16,7 +16,7 @@ class UserPreferences(private val context: Context) {
     private val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
     private val KEY_ROLE = stringPreferencesKey("user_role")
     private val KEY_THEME = stringPreferencesKey("theme_mode")
-    private val KEY_ACCENT = stringPreferencesKey("accent_color")
+    private val KEY_FAMILY = stringPreferencesKey("theme_family")
     private val KEY_PLATFORMS = stringSetPreferencesKey("preferred_platforms")
     private val KEY_REMINDER_LEAD = stringPreferencesKey("reminder_lead")
     private val KEY_NOTIF_ASKED = booleanPreferencesKey("notif_asked")
@@ -67,8 +67,8 @@ class UserPreferences(private val context: Context) {
         it[KEY_THEME] ?: "system"
     }
 
-    val accentColor: Flow<String> = context.dataStore.data.map {
-        it[KEY_ACCENT] ?: "gold"
+    val themeFamily: Flow<String> = context.dataStore.data.map {
+        it[KEY_FAMILY] ?: "black"
     }
 
     val preferredPlatforms: Flow<Set<String>> = context.dataStore.data.map {
@@ -99,8 +99,8 @@ class UserPreferences(private val context: Context) {
         context.dataStore.edit { it[KEY_THEME] = mode }
     }
 
-    suspend fun setAccentColor(accent: String) {
-        context.dataStore.edit { it[KEY_ACCENT] = accent }
+    suspend fun setThemeFamily(family: String) {
+        context.dataStore.edit { it[KEY_FAMILY] = family }
     }
 
     suspend fun setPreferredPlatforms(platforms: Set<String>) {
@@ -212,5 +212,29 @@ class UserPreferences(private val context: Context) {
 
     suspend fun setSyncState(state: String) {
         context.dataStore.edit { it[KEY_SYNC_STATE] = state }
+    }
+
+    /** Opt-in alert for new giveaways, with the ids already announced. */
+    private val alertFreeKey = booleanPreferencesKey("alert_free")
+    private val seenFreeKey = stringSetPreferencesKey("seen_giveaways")
+
+    val alertFree: kotlinx.coroutines.flow.Flow<Boolean> = context.dataStore.data.map { it[alertFreeKey] ?: false }
+    val seenGiveaways: kotlinx.coroutines.flow.Flow<Set<String>> = context.dataStore.data.map { it[seenFreeKey] ?: emptySet() }
+
+    suspend fun setAlertFree(enabled: Boolean) {
+        context.dataStore.edit { it[alertFreeKey] = enabled }
+    }
+
+    suspend fun setSeenGiveaways(ids: Set<String>) {
+        context.dataStore.edit { it[seenFreeKey] = ids }
+    }
+
+    /** The store visit we still have to ask about. It survives the app being closed. */
+    private val pendingPurchaseKey = androidx.datastore.preferences.core.stringPreferencesKey("pending_purchase")
+
+    val pendingPurchase: kotlinx.coroutines.flow.Flow<String?> = context.dataStore.data.map { it[pendingPurchaseKey] }
+
+    suspend fun setPendingPurchase(value: String?) {
+        context.dataStore.edit { if (value == null) it.remove(pendingPurchaseKey) else it[pendingPurchaseKey] = value }
     }
 }

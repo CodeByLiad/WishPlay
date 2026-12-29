@@ -1,5 +1,6 @@
 package com.jinatra.wishplay
 
+import androidx.compose.ui.test.onNodeWithTag
 import android.graphics.Bitmap
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.*
@@ -35,9 +36,11 @@ class SearchAndPermissionUiTest {
             UserPreferences(context).setNotificationsAsked(true)
         }
         try { ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitUntil(20000) { compose.onAllNodesWithText("Search").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Search").performClick()
-            compose.onNodeWithText("Android").performClick()
+            compose.waitUntil(20000) { compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Add a game").performClick()
+            compose.onNodeWithTag("Platform").performClick()
+            compose.onNodeWithTag("option:Android").performClick()
+            compose.onNodeWithText("Done").performClick()
             compose.onNode(hasSetTextAction()).performTextInput("one piece")
             compose.waitUntil(20000) { compose.onAllNodesWithText("ONE PIECE Bounty Rush").fetchSemanticsNodes().isNotEmpty() }
             compose.waitUntil(15000) { compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Artwork loaded"), true).fetchSemanticsNodes().isNotEmpty() }
@@ -102,8 +105,8 @@ class SearchAndPermissionUiTest {
             scenario.recreate()
             compose.waitForIdle()
             compose.onNodeWithText("Turn on notifications").assertDoesNotExist()
-            compose.onNodeWithText("Search").performClick()
-            compose.onNodeWithText("Find games").assertIsDisplayed()
+            compose.onNodeWithText("Add a game").performClick()
+            compose.onNode(hasSetTextAction()).assertIsDisplayed()
         }
     }
 

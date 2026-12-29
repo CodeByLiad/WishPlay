@@ -1,0 +1,126 @@
+package com.jinatra.wishplay.data.remote.api
+
+import android.content.Context
+import android.telephony.TelephonyManager
+import com.jinatra.wishplay.domain.model.Game
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import okhttp3.OkHttpClient
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** One place to buy a game. [local] is true when the price is for the phone's own country. */
+data class StoreOffer(val store: String, val price: String, val amount: Double, val discount: Int, val url: String, val local: Boolean)
+
+data class Giveaway(
+    val id: Int, val title: String, val store: String, val worth: String?,
+    val endDate: String?, val imageUrl: String?, val claimUrl: String
+)
+
+/** The phone's country for store prices: SIM or network first, because many phones keep an en-US locale. */
+fun storeCountry(context: Context): String {
+    val telephony = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+    return listOf(telephony?.networkCountryIso, telephony?.simCountryIso, Locale.getDefault().country)
+        .firstOrNull { it?.length == 2 }?.lowercase(Locale.ROOT) ?: "us"
+}
+
+@Singleton
+class StoreDeals @Inject constructor(
+    private val client: OkHttpClient,
+    @ApplicationContext private val context: Context
+) {
+    private suspend fun <T> orNull(block: suspend () -> T): T? = try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun steamAppId(game: Game): String? {
+        if (game.id.startsWith("steam_")) return game.id.removePrefix("steam_")
+        val items = client.catalogJson("https://store.steampowered.com/api/storesearch/?term=${encode(game.title)}&l=english&cc=us")
+            .optJSONArray("items") ?: return null
+        return (0 until items.length()).map(items::getJSONObject)
+            .firstOrNull { it.optString("name").equals(game.title, ignoreCase = true) }?.optString("id")
+    }
+
+    private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
+
+    private suspend fun steamOffer(appId: String): StoreOffer? {
+        val price = client.catalogJson("https://store.steampowered.com/api/appdetails?appids=$appId&cc=${storeCountry(context)}&filters=price_overview")
+            .optJSONObject(appId)?.optJSONObject("data")?.optJSONObject("price_overview") ?: return null
+        return StoreOffer(
+            "Steam", price.optString("final_formatted"), price.optInt("final") / 100.0,
+            price.optInt("discount_percent"), "https://store.steampowered.com/app/$appId/", local = true
+        )
+    }
+
+    private suspend fun otherShops(appId: String): List<StoreOffer> {
+        val found = JSONArray(client.catalogText("https://www.cheapshark.com/api/1.0/games?steamAppID=$appId", "application/json"))
+        val gameId = found.optJSONObject(0)?.optString("gameID") ?: return emptyList()
+        val stores = JSONArray(client.catalogText("https://www.cheapshark.com/api/1.0/stores", "application/json"))
+        val names = (0 until stores.length()).map(stores::getJSONObject)
+            .filter { it.optInt("isActive") == 1 }.associate { it.optString("storeID") to it.optString("storeName") }
+        val deals = client.catalogJson("https://www.cheapshark.com/api/1.0/games?id=$gameId").optJSONArray("deals") ?: return emptyList()
+        return (0 until deals.length()).map(deals::getJSONObject).mapNotNull { deal ->
+            val name = names[deal.optString("storeID")]?.let { if (it == "Epic Games Store") "Epic Games" else it }
+                ?: return@mapNotNull null
+            if (name == "Steam") return@mapNotNull null
+            val amount = deal.optString("price").toDoubleOrNull() ?: return@mapNotNull null
+            // CheapShark asks that buyers go through its redirect. The deal ID arrives already URL-encoded.
+            StoreOffer(
+                name, "$" + String.format(Locale.US, "%.2f", amount), amount, deal.optString("savings").toDoubleOrNull()?.toInt() ?: 0,
+                "https://www.cheapshark.com/redirect?dealID=" + deal.optString("dealID"), local = false
+            )
+        }
+    }
+
+    /** Local Steam price first, then other PC shops. Null means neither source answered. */
+    suspend fun offers(game: Game): List<StoreOffer>? {
+        val appId = orNull { steamAppId(game) } ?: return null
+        val steam = orNull { steamOffer(appId) }
+        val others = orNull { otherShops(appId) }
+        if (steam == null && others == null) return null
+        return listOfNotNull(steam) + others.orEmpty().sortedBy { it.amount }
+    }
+
+    /** Current Steam discounts among the given games, biggest first. */
+    suspend fun steamSales(games: List<Game>): List<Pair<Game, StoreOffer>>? = orNull {
+        val byApp = games.filter { it.id.startsWith("steam_") }.associateBy { it.id.removePrefix("steam_") }
+        byApp.keys.chunked(50).flatMap { ids ->
+            val json = client.catalogJson("https://store.steampowered.com/api/appdetails?appids=${ids.joinToString(",")}&cc=${storeCountry(context)}&filters=price_overview")
+            ids.mapNotNull { id ->
+                val price = (json.optJSONObject(id)?.opt("data") as? JSONObject)?.optJSONObject("price_overview") ?: return@mapNotNull null
+                val discount = price.optInt("discount_percent")
+                if (discount <= 0) null else byApp.getValue(id) to StoreOffer(
+                    "Steam", price.optString("final_formatted"), price.optInt("final") / 100.0, discount,
+                    "https://store.steampowered.com/app/$id/", local = true
+                )
+            }
+        }.sortedByDescending { it.second.discount }
+    }
+
+    /** Games that are free to claim and keep. */
+    suspend fun giveaways(): List<Giveaway>? = orNull {
+        val list = JSONArray(client.catalogText("https://www.gamerpower.com/api/giveaways?type=game", "application/json"))
+        (0 until list.length()).map(list::getJSONObject).mapNotNull { item ->
+            val url = item.optString("open_giveaway_url")
+            if (!url.startsWith("https://")) return@mapNotNull null
+            val platforms = item.optString("platforms")
+            val store = listOf("Epic" to "Epic Games", "Steam" to "Steam", "GOG" to "GOG", "Itch" to "itch.io",
+                "Android" to "Google Play", "iOS" to "App Store", "Playstation" to "PlayStation", "Xbox" to "Xbox", "Switch" to "Nintendo")
+                .firstOrNull { platforms.contains(it.first, ignoreCase = true) }?.second ?: platforms
+            Giveaway(
+                item.optInt("id"), item.optString("title").removeSuffix(" Giveaway").replace(Regex("""\s*\((Epic Games|Steam|GOG|itch\.io|IndieGala)\)$"""), ""), store,
+                item.optString("worth").takeIf { it.startsWith("$") },
+                item.optString("end_date").take(10).takeIf { it.length == 10 && it[4] == '-' },
+                item.optString("image").takeIf { it.startsWith("https://") }, url
+            )
+        }
+    }
+}

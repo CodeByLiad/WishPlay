@@ -1,5 +1,6 @@
 package com.jinatra.wishplay.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButtonColors
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.runtime.Composable
@@ -11,8 +12,8 @@ import com.jinatra.wishplay.ui.theme.WishPlayThemeColors
 fun neonSegmentedColors(): SegmentedButtonColors {
     val accent = WishPlayThemeColors.accent
     return SegmentedButtonDefaults.colors(
-        activeContainerColor = androidx.compose.ui.graphics.lerp(Color(0xFF14112B), accent, .25f), activeContentColor = accent, activeBorderColor = accent,
-        inactiveContainerColor = Color(0xFF14112B), inactiveContentColor = Color(0xFFC3BED7),
+        activeContainerColor = androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainer, accent, .25f), activeContentColor = accent, activeBorderColor = accent,
+        inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainer, inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         inactiveBorderColor = accent.copy(alpha = .35f),
-        disabledActiveContainerColor = Color(0xFF14112B), disabledInactiveContainerColor = Color(0xFF14112B))
+        disabledActiveContainerColor = MaterialTheme.colorScheme.surfaceContainer, disabledInactiveContainerColor = MaterialTheme.colorScheme.surfaceContainer)
 }

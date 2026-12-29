@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 package com.jinatra.wishplay.ui.search
 
+import androidx.compose.foundation.layout.FlowRow
+import com.jinatra.wishplay.ui.components.Dropdown
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -78,6 +80,7 @@ import com.jinatra.wishplay.ui.theme.DisplayFontFamily
 import com.jinatra.wishplay.ui.theme.WishPlayMotion
 import com.jinatra.wishplay.ui.theme.WishPlayThemeColors
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     viewModel: SearchViewModel,
@@ -118,7 +121,7 @@ fun SearchScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = com.jinatra.wishplay.ui.road.Ground
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -127,7 +130,7 @@ fun SearchScreen(
         ) {
             // Screen Header
             Text(
-                text = "Find games",
+                text = "Add a game",
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
@@ -143,44 +146,33 @@ fun SearchScreen(
                     { IconButton(onClick = { inputState.clearText() }) { Icon(Icons.Default.Close, "Clear search") } }
                 } else null,
                 colors = androidx.compose.material3.TextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFF14112B),
-                    unfocusedContainerColor = Color(0xFF14112B),
-                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                    focusedPlaceholderColor = Color(0xFFC3BED7), unfocusedPlaceholderColor = Color(0xFFC3BED7),
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant, unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     focusedLeadingIconColor = customColors.accent, unfocusedLeadingIconColor = customColors.accent,
-                    focusedTrailingIconColor = Color(0xFFC3BED7), unfocusedTrailingIconColor = Color(0xFFC3BED7),
+                    focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     cursorColor = customColors.accent,
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
                 onKeyboardAction = { viewModel.onSubmitSearch(); keyboardController?.hide() }
             )
 
-            // Platform Filter Chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                platforms.forEach { p ->
-                    val isSelected = uiState.selectedPlatform == p
-                    ExpressiveChip(
-                        selected = isSelected,
-                        onClick = { viewModel.onPlatformSelected(p) },
-                        leadingIcon = if (isSelected) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        } else null,
-                        label = platformShortNames[p] ?: p
-                    )
-                }
-            }
+            val chosenPlatforms = uiState.selectedPlatform.split(",")
+            val platformLabel = chosenPlatforms.joinToString(", ") { platformShortNames[it] ?: it }
+            Dropdown(
+                label = "Platform",
+                value = if (chosenPlatforms.size > 2) "${chosenPlatforms.size} selected" else platformLabel,
+                options = platforms.map { it to (platformShortNames[it] ?: it) },
+                isSelected = { it in chosenPlatforms },
+                onPick = { picked ->
+                    val next = if (picked == "All") emptyList()
+                        else platforms.filter { it != "All" && (it in chosenPlatforms) != (it == picked) }
+                    viewModel.onPlatformSelected(next.joinToString(",").ifEmpty { "All" })
+                },
+                multi = true,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+            )
 
             // Main Content Area
             LazyColumn(
@@ -218,11 +210,10 @@ fun SearchScreen(
                                     )
                                 }
 
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     uiState.recentSearches.forEach { r ->
                                         RecentSearchChip(
@@ -236,53 +227,6 @@ fun SearchScreen(
                         }
                     }
 
-                    // Popular right now
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Try a search",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                uiState.popularQueries.forEach { p ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(Color(0xFF14112B))
-                                            .clickable { inputState.setTextAndPlaceCursorAtEnd(p); viewModel.onSelectRecent(p) }
-                                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.AutoAwesome,
-                                                contentDescription = null,
-                                                tint = customColors.accent,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = p,
-                                                fontFamily = BodyFontFamily,
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 14.sp,
-                                                color = Color.White
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
 
                 // Section Title. Suppressed when every hit landed in the cross-platform section,
@@ -291,8 +235,8 @@ fun SearchScreen(
                     (uiState.otherPlatformResults.isEmpty() && !uiState.isOtherPlatformsLoading)) item {
                     val title = when {
                         uiState.query.isNotBlank() -> "Results"
-                        uiState.selectedPlatform == "All" -> "Explore all platforms"
-                        else -> "Explore ${platformShortNames[uiState.selectedPlatform]} games"
+                        uiState.selectedPlatform == "All" -> "Coming soon"
+                        else -> "Coming soon on $platformLabel"
                     }
                     Text(
                         text = title,
@@ -389,9 +333,8 @@ fun SearchScreen(
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            val label = platformShortNames[uiState.selectedPlatform] ?: uiState.selectedPlatform
                             Text(
-                                text = "Not listed on $label yet — these match your search on other platforms.",
+                                text = "Not listed on $platformLabel yet — these match your search on other platforms.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -422,7 +365,7 @@ fun SearchScreen(
                     Column {
                         Text("Sources · US stores and Nintendo Europe", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             listOf(
                                 "Google Play" to "https://play.google.com/store/apps/category/GAME",
                                 "RAWG" to "https://rawg.io",
@@ -478,7 +421,7 @@ fun RecentSearchChip(
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF14112B))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
     ) {
         Row(
@@ -490,12 +433,12 @@ fun RecentSearchChip(
                 fontFamily = BodyFontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 14.sp,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.clickable { onSelect() }.padding(vertical = 12.dp)
             )
             IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Default.Close, contentDescription = "Remove $query",
-                    tint = Color(0xFFC3BED7), modifier = Modifier.size(18.dp))
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -535,9 +478,10 @@ fun SearchResultRow(
         game.id.startsWith("microsoft_") -> "Microsoft Store"
         game.id.startsWith("ps_") -> "PlayStation Store"
         game.id.startsWith("epic_") -> "Epic Games Store"
+        game.id.startsWith("wd_") -> "Wikidata"
         else -> "RAWG"
     }
-    val platformsText = if (selectedPlatform == "All") game.platforms.keys.joinToString(", ") else selectedPlatform
+    val platformsText = if (selectedPlatform == "All") game.platforms.keys.joinToString(", ") else selectedPlatform.replace(",", ", ")
 
     val buttonCornerRadius by animateDpAsState(
         targetValue = if (game.inWishlist) 24.dp else 16.dp,
@@ -549,8 +493,7 @@ fun SearchResultRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF14112B))
-            .border(1.dp, (if (releaseLabel == "Out now") com.jinatra.wishplay.ui.theme.SuccessGreenDark else customColors.accent).copy(alpha = .4f), RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
@@ -558,12 +501,9 @@ fun SearchResultRow(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            GameLogo(
-                title = game.title,
-                hue = gameColor,
-                shapeType = CookieShapeType.fromKey(game.shapeKey),
-                size = 76.dp,
-                imageUrl = game.logoUrl ?: game.coverUrl, fallbackImageUrl = game.coverUrl
+            com.jinatra.wishplay.ui.road.Cover(
+                game.copy(coverUrl = game.coverUrl ?: game.logoUrl),
+                Modifier.width(56.dp).height(76.dp).clip(RoundedCornerShape(12.dp))
             )
 
             Spacer(modifier = Modifier.width(14.dp))
@@ -574,19 +514,16 @@ fun SearchResultRow(
                     fontFamily = DisplayFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "$sourceTag · $platformsText\n$releaseLabel",
-                    fontFamily = BodyFontFamily,
-                    fontSize = 13.sp,
-                    color = Color(0xFFC3BED7),
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
+                // Platforms and date on separate lines, so a long platform list never hides the date.
+                listOf("$sourceTag · $platformsText" to 2, releaseLabel to 1).forEach { (line, lines) ->
+                    Text(line, fontFamily = BodyFontFamily, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = lines, overflow = TextOverflow.Ellipsis)
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -598,7 +535,7 @@ fun SearchResultRow(
                     .clip(RoundedCornerShape(buttonCornerRadius))
                     .background(
                         if (game.inWishlist) customColors.accent
-                        else customColors.accent.copy(alpha = .18f)
+                        else MaterialTheme.colorScheme.surfaceContainerHighest
                     )
                     .clickable(
                         enabled = !isUpdating,

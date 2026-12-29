@@ -37,7 +37,7 @@ import javax.inject.Inject
 data class ProfileUiState(
     val user: AuthUser = AuthUser("", "List stored on this phone only", "Guest", null, "guest", false),
     val themeMode: String = "system",
-    val accentColor: String = "gold",
+    val themeFamily: String = "black",
     val isNotificationsAllowed: Boolean = true,
     val lastSyncedTime: Long = 0L,
     val syncState: SyncState = SyncState.IDLE,
@@ -133,7 +133,7 @@ class ProfileViewModel @Inject constructor(
     val uiState: StateFlow<ProfileUiState> = combine(
         authRepository.currentUser,
         userPreferences.themeMode,
-        userPreferences.accentColor,
+        userPreferences.themeFamily,
         _notificationsAllowed,
         userPreferences.lastSyncedTime,
         syncRepository.syncState,
@@ -158,7 +158,7 @@ class ProfileViewModel @Inject constructor(
     ) { args ->
         val user = args[0] as AuthUser
         val theme = args[1] as String
-        val accent = args[2] as String
+        val family = args[2] as String
         val notifs = args[3] as Boolean
         val lastSynced = args[4] as Long
         val syncState = args[5] as SyncState
@@ -177,7 +177,7 @@ class ProfileViewModel @Inject constructor(
         ProfileUiState(
             user = user,
             themeMode = theme,
-            accentColor = accent,
+            themeFamily = family,
             isNotificationsAllowed = notifs,
             lastSyncedTime = lastSynced,
             syncState = syncState,
@@ -215,9 +215,9 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    fun setAccent(accent: String) {
+    fun setFamily(family: String) {
         viewModelScope.launch {
-            userPreferences.setAccentColor(accent)
+            userPreferences.setThemeFamily(family)
         }
     }
 

@@ -202,6 +202,7 @@ class AuthRepository @Inject constructor(
 
             // Clear local DB
             wishlistDao.clearAllWishlist()
+            wishlistDao.clearLibrary()
             userPreferences.clearUserData()
 
             Result.success(Unit)

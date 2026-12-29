@@ -1,0 +1,11 @@
+<resources>
+    <color name="icon_black">#0B0B0F</color>
+    <color name="icon_porcelain">#6F86FF</color>
+    <color name="icon_matcha">#6DB36A</color>
+    <color name="icon_lagoon">#2FB3B5</color>
+    <color name="icon_saffron">#F59A4D</color>
+    <color name="icon_cinnabar">#FF6B5E</color>
+    <color name="icon_wisteria">#A98BFF</color>
+    <color name="icon_blush">#FF5FA2</color>
+    <color name="icon_graphite">#E6E6E8</color>
+</resources>

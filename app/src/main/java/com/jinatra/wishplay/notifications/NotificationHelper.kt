@@ -17,6 +17,23 @@ object NotificationHelper {
     const val CHANNEL_REMINDERS = "reminders"
     const val CHANNEL_DATE_CHANGES = "date_changes"
     const val CHANNEL_PRICE_DROPS = "price_drops"
+    const val CHANNEL_FREE_GAMES = "free_games"
+
+    fun postFreeGamesNotification(context: Context, titles: List<String>) {
+        val open = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+        val notification = NotificationCompat.Builder(context, CHANNEL_FREE_GAMES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(if (titles.size == 1) "Free to claim: ${titles.first()}" else "${titles.size} games are free to claim")
+            .setContentText(if (titles.size == 1) "Claim it once, keep it." else titles.joinToString(", "))
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(context, 7001, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(7001, notification)
+        } catch (_: SecurityException) {
+            // Permission revoked
+        }
+    }
 
     fun createNotificationChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -58,7 +75,9 @@ object NotificationHelper {
             }
 
             notificationManager.createNotificationChannels(
-                listOf(releasesChannel, remindersChannel, dateChangesChannel, priceDropsChannel)
+                listOf(releasesChannel, remindersChannel, dateChangesChannel, priceDropsChannel,
+                    NotificationChannel(CHANNEL_FREE_GAMES, "Free games", NotificationManager.IMPORTANCE_DEFAULT)
+                        .apply { description = "Games that are free to claim and keep" })
             )
         }
     }

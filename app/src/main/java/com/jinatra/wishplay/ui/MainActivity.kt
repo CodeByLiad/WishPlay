@@ -1,10 +1,13 @@
 package com.jinatra.wishplay.ui
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.isSystemInDarkTheme
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.imePadding
@@ -20,6 +23,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.jinatra.wishplay.data.local.prefs.UserPreferences
@@ -27,9 +31,9 @@ import com.jinatra.wishplay.ui.custom.CustomGameScreen
 import com.jinatra.wishplay.ui.custom.CustomGameViewModel
 import com.jinatra.wishplay.ui.details.GameDetailsScreen
 import com.jinatra.wishplay.ui.details.GameDetailsViewModel
-import com.jinatra.wishplay.ui.main.MainScreen
 import com.jinatra.wishplay.ui.navigation.Screen
-import com.jinatra.wishplay.ui.theme.AccentColor
+import com.jinatra.wishplay.ui.theme.LauncherIcon
+import com.jinatra.wishplay.ui.theme.ThemeFamily
 import com.jinatra.wishplay.ui.theme.WishPlayTheme
 import com.jinatra.wishplay.ui.welcome.WelcomeScreen
 import com.jinatra.wishplay.ui.welcome.WelcomeViewModel
@@ -42,26 +46,29 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var userPreferences: UserPreferences
 
+    private var iconFamily: ThemeFamily? = null
+
+    /** Swapped on the way out: changing the launcher entry while the app is on screen can close it. */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) iconFamily?.let { LauncherIcon.apply(this, it) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
 
         setContent {
-            val themeMode by userPreferences.themeMode.collectAsState(initial = "system")
-            val accentName by userPreferences.accentColor.collectAsState(initial = "gold")
             val isOnboardingDone by userPreferences.isOnboardingDone.collectAsState(initial = null)
 
-            val darkTheme = when (themeMode) {
-                "light" -> false
-                "dark" -> true
-                else -> isSystemInDarkTheme()
-            }
-
-            val accentColor = AccentColor.fromKey(accentName)
+            val familyKey by userPreferences.themeFamily.collectAsState(initial = null)
+            val mode by userPreferences.themeMode.collectAsState(initial = "system")
+            val family = ThemeFamily.fromKey(familyKey)
+            if (familyKey != null) androidx.compose.runtime.SideEffect { iconFamily = family }
 
             WishPlayTheme(
-                darkTheme = darkTheme,
-                accentColor = accentColor
+                darkTheme = when (mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() },
+                family = family
             ) {
                 val extraGameId = intent?.getStringExtra("extra_game_id")
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -98,8 +105,31 @@ fun WishPlayApp(
         }
     }
 
+    val openGame = { gameId: String -> navController.navigate(Screen.Details.createRoute(gameId)) }
+
     NavHost(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
+        modifier = Modifier.fillMaxSize()
+            .run {
+                val route = navController.currentBackStackEntryAsState().value?.destination?.route
+                val ground = com.jinatra.wishplay.ui.road.Ground
+                val tinted = route == Screen.Welcome.route || route == Screen.Main.route || route == "details/{gameId}"
+                val top = if (tinted) com.jinatra.wishplay.ui.road.edgeTint ?: ground else ground
+                // Dark icons only where the bar sits on a light ground, never on a full-colour screen.
+                val view = androidx.compose.ui.platform.LocalView.current
+                val light = ground.luminance() > .5f
+                androidx.compose.runtime.SideEffect {
+                    (view.context as? android.app.Activity)?.window?.let { window ->
+                        androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+                            isAppearanceLightStatusBars = light && !tinted
+                            isAppearanceLightNavigationBars = light && (!tinted || route == "details/{gameId}")
+                        }
+                    }
+                }
+                // The game page is tinted at the top only; its body ends on the plain ground.
+                val bottom = if (route == "details/{gameId}") ground else top
+                background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to top, .5f to top, .5f to bottom, 1f to bottom))
+            }
+            .safeDrawingPadding().imePadding(),
         navController = navController,
         startDestination = startDestination
     ) {
@@ -116,16 +146,75 @@ fun WishPlayApp(
         }
 
         composable(Screen.Main.route) {
-            MainScreen(
-                onNavigateToDetails = { gameId ->
-                    navController.navigate(Screen.Details.createRoute(gameId))
-                },
-                onNavigateToCustom = {
-                    navController.navigate(Screen.CustomGame.route)
-                },
-                onNavigateToCalendar = {
-                    navController.navigate(Screen.Calendar.route)
-                },
+            val wishlist: com.jinatra.wishplay.ui.wishlist.WishlistViewModel = hiltViewModel()
+            val alerts: com.jinatra.wishplay.ui.alerts.AlertsViewModel = hiltViewModel()
+            val alertState by alerts.uiState.collectAsState()
+            com.jinatra.wishplay.ui.road.RoadScreen(
+                viewModel = wishlist,
+                // Updates from the last week stay in view on the home screen.
+                changeCount = alertState.recentAlerts.count { System.currentTimeMillis() - it.timestamp < 7 * 86_400_000L },
+                onOpenGame = openGame,
+                onAddGame = { navController.navigate(Screen.Search.route) },
+                onMyGames = { navController.navigate(Screen.Library.route) },
+                onFree = { navController.navigate(Screen.Free.route) },
+                onChanges = { navController.navigate(Screen.Updates.route) },
+                onSettings = { navController.navigate(Screen.Settings.route) },
+                onCalendar = { navController.navigate(Screen.Calendar.route) }
+            )
+        }
+
+        composable(Screen.Search.route) {
+            val search: com.jinatra.wishplay.ui.search.SearchViewModel = hiltViewModel()
+            com.jinatra.wishplay.ui.search.SearchScreen(
+                viewModel = search,
+                onNavigateToDetails = openGame,
+                onNavigateToCustom = { navController.navigate(Screen.CustomGame.route) }
+            )
+        }
+
+        composable(Screen.Library.route) {
+            val library: com.jinatra.wishplay.ui.library.LibraryViewModel = hiltViewModel()
+            val games by library.games.collectAsState()
+            com.jinatra.wishplay.ui.library.MyGamesScreen(
+                games = games,
+                onBack = { navController.popBackStack() },
+                onOpenGame = openGame,
+                onAddGame = { navController.navigate(Screen.Search.route) },
+                onStats = { navController.navigate(Screen.Stats.route) },
+                onDeals = { navController.navigate(Screen.Deals.route) }
+            )
+        }
+
+        composable(Screen.Stats.route) {
+            val library: com.jinatra.wishplay.ui.library.LibraryViewModel = hiltViewModel()
+            val games by library.games.collectAsState()
+            com.jinatra.wishplay.ui.library.StatsScreen(games, onBack = { navController.popBackStack() })
+        }
+
+        composable(Screen.Deals.route) {
+            com.jinatra.wishplay.ui.store.DealsScreen(hiltViewModel(), onBack = { navController.popBackStack() }, onOpenGame = openGame)
+        }
+
+        composable(Screen.Free.route) {
+            com.jinatra.wishplay.ui.store.FreeScreen(hiltViewModel(), onBack = { navController.popBackStack() })
+        }
+
+        composable(Screen.Buy.route, arguments = listOf(navArgument("gameId") { type = NavType.StringType })) { entry ->
+            com.jinatra.wishplay.ui.store.BuyScreen(
+                hiltViewModel(), entry.arguments?.getString("gameId").orEmpty(), onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.Updates.route) {
+            com.jinatra.wishplay.ui.main.UpdatesScreen(onBack = { navController.popBackStack() }, onOpenGame = openGame)
+        }
+
+        composable(Screen.Settings.route) {
+            com.jinatra.wishplay.ui.profile.ProfileScreen(
+                viewModel = hiltViewModel(),
+                alerts = hiltViewModel(),
+                settings = hiltViewModel(),
+                onBack = { navController.popBackStack() }
             )
         }
 
@@ -149,7 +238,8 @@ fun WishPlayApp(
             val detailsViewModel: GameDetailsViewModel = hiltViewModel()
             GameDetailsScreen(
                 viewModel = detailsViewModel,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onFindPrice = { navController.navigate(Screen.Buy.createRoute(it)) }
             )
         }
 
@@ -169,5 +259,9 @@ fun WishPlayApp(
         }
 
 
+    }
+
+    if (startDestination == Screen.Main.route || navController.currentBackStackEntryAsState().value?.destination?.route != Screen.Welcome.route) {
+        com.jinatra.wishplay.ui.store.PurchaseQuestion(hiltViewModel())
     }
 }

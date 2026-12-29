@@ -28,7 +28,8 @@ class BackupAndMigrationTest {
             wishlist.addGameToWishlist(existing.id).getOrThrow()
             val incoming = Game("c_new", "Imported", isCustom = true,
                 platforms = mapOf("PC" to "2027-03-01", "PS5" to "2027-04-01"), trackedPlatforms = setOf("PS5"),
-                customNotes = "Preserve me", alertEnabled = false)
+                customNotes = "Preserve me", alertEnabled = false,
+                playStatus = PlayStatus.PLAYED, timesBeaten = 3, ownedOn = setOf("GOG"))
             val backup = WishlistBackup(exportedAt = "now", games = listOf(existing.copy(title = "Remote overwrite"), incoming))
             assertEquals(BackupImportResult(1, 1), backups.importBackup(backup))
             assertEquals("Local title", database.wishlistDao().getGameById(existing.id)!!.game.title)
@@ -36,6 +37,9 @@ class BackupAndMigrationTest {
             assertEquals(setOf("PS5"), imported.trackedPlatforms)
             assertFalse(imported.alertEnabled)
             assertEquals("Preserve me", imported.customNotes)
+            assertEquals(PlayStatus.PLAYED, imported.playStatus)
+            assertEquals(3, imported.timesBeaten)
+            assertEquals(setOf("GOG"), imported.ownedOn)
             assertEquals(BackupImportResult(0, 2), backups.importBackup(backup))
             val largeBackup = backup.copy(games = (1..30).map { incoming.copy(id = "c_many_$it") })
             assertEquals(BackupImportResult(30, 0), backups.importBackup(largeBackup))
@@ -68,7 +72,7 @@ class BackupAndMigrationTest {
             db.execSQL("INSERT INTO wishlist VALUES('legacy',0,0,7,1,1,NULL,'LOCAL')")
             db.version = 4
         }
-        val migrated = Room.databaseBuilder(context, WishPlayDatabase::class.java, name).addMigrations(MIGRATION_4_5).build()
+        val migrated = Room.databaseBuilder(context, WishPlayDatabase::class.java, name).addMigrations(MIGRATION_4_5, MIGRATION_5_6).build()
         try {
             val item = migrated.wishlistDao().getGameById("legacy")!!
             assertEquals("Keep me", item.game.title)
@@ -76,6 +80,11 @@ class BackupAndMigrationTest {
             assertFalse(item.wishlistItem!!.alertEnabled)
             assertNull(item.wishlistItem!!.trackedPlatformsJson)
             assertEquals("{}", item.game.releaseEvidenceJson)
+            assertNull(item.library)
+            migrated.wishlistDao().saveLibraryEntry(item.toDomainModel().copy(timesBeaten = 2, ownedOn = setOf("Steam")).toLibraryEntry())
+            val updated = migrated.wishlistDao().getGameById("legacy")!!.toDomainModel()
+            assertEquals(2, updated.timesBeaten)
+            assertEquals(setOf("Steam"), updated.ownedOn)
         } finally { migrated.close(); context.deleteDatabase(name) }
     }
 }

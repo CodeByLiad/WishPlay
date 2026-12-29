@@ -32,7 +32,7 @@ fun NextDropHeroCard(game: Game, onClick: () -> Unit, modifier: Modifier = Modif
     }
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF2A1B63), Color(0xFF14112B))))
+            .background(Brush.linearGradient(listOf(Color(0xFF2A1B63), Color(0xFF17171F))))
             .border(1.dp, colors.accent.copy(alpha = .6f), RoundedCornerShape(24.dp))
             .clickable(onClickLabel = "View ${game.title}", onClick = onClick).padding(20.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -48,7 +48,7 @@ fun NextDropHeroCard(game: Game, onClick: () -> Unit, modifier: Modifier = Modif
             Text(game.title, style = MaterialTheme.typography.headlineMedium,
                 color = Color.White, fontWeight = FontWeight.Bold)
             Text(game.reminderPlatforms.filterValues { it == game.releaseDate }.keys.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = Color(0xFFC3BED7))
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFC3C3CE))
         }
     }
 }

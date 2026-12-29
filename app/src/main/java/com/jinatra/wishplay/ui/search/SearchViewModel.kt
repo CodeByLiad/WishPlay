@@ -1,5 +1,6 @@
 package com.jinatra.wishplay.ui.search
 
+import com.jinatra.wishplay.data.remote.api.UPCOMING_QUERY
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jinatra.wishplay.data.local.prefs.UserPreferences
@@ -29,7 +30,6 @@ data class SearchUiState(
     val otherPlatformResults: List<Game> = emptyList(),
     val isOtherPlatformsLoading: Boolean = false,
     val recentSearches: List<String> = emptyList(),
-    val popularQueries: List<String> = emptyList(),
     val wishlistedIds: Set<String> = emptySet(),
     val isLoading: Boolean = false,
     val snackbarMessage: String? = null,
@@ -50,6 +50,8 @@ class SearchViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
+    /** With nothing typed, the list shows games that are not out yet. */
+    private fun effective(q: String) = q.ifBlank { UPCOMING_QUERY }
     private val _selectedPlatform = MutableStateFlow("All")
     private val _isLoading = MutableStateFlow(false)
     private val _results = MutableStateFlow<List<Game>>(emptyList())
@@ -68,7 +70,6 @@ class SearchViewModel @Inject constructor(
         SearchMetadata(page.first, page.second, busy, notice, otherLoading)
     }
 
-    val popularQueries = searchRepository.popularQueries
 
     val uiState: StateFlow<SearchUiState> = combine(
         combine(_query, _selectedPlatform, _isLoading) { q, plat, loading ->
@@ -93,7 +94,6 @@ class SearchViewModel @Inject constructor(
             otherPlatformResults = otherResults,
             isOtherPlatformsLoading = metadata.otherLoading,
             recentSearches = recent,
-            popularQueries = popularQueries,
             wishlistedIds = ids,
             isLoading = loading,
             snackbarMessage = snackbar,
@@ -105,7 +105,7 @@ class SearchViewModel @Inject constructor(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = SearchUiState(popularQueries = popularQueries)
+        initialValue = SearchUiState()
     )
 
     init {
@@ -124,7 +124,7 @@ class SearchViewModel @Inject constructor(
         generation++
         searchJob?.cancel()
         otherJob?.cancel()
-        val cached = searchRepository.cachedSearchPage(newQuery, _selectedPlatform.value, 1)
+        val cached = searchRepository.cachedSearchPage(effective(newQuery), _selectedPlatform.value, 1)
         _results.value = cached?.games.orEmpty()
         _otherResults.value = emptyList()
         _otherLoading.value = false
@@ -183,6 +183,15 @@ class SearchViewModel @Inject constructor(
                 val result = searchRepository.addGameToWishlist(game)
                 result.onSuccess {
                     _snackbar.value = "Added ${game.title} to wishlist"
+                    viewModelScope.launch {
+                        try {
+                            searchRepository.fillDates(game)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // The game is saved; its dates load when the page is opened.
+                        }
+                    }
                 }.onFailure { error ->
                     _snackbar.value = "Couldn't add this game. Try again."
                 }
@@ -211,7 +220,7 @@ class SearchViewModel @Inject constructor(
     }
 
     fun retry() {
-        searchRepository.invalidateSearchPage(_query.value, _selectedPlatform.value, requestedPage)
+        searchRepository.invalidateSearchPage(effective(_query.value), _selectedPlatform.value, requestedPage)
         performSearch(_query.value, _selectedPlatform.value, requestedPage, preserveResults = true)
     }
 
@@ -250,7 +259,7 @@ class SearchViewModel @Inject constructor(
             // for page 1 and nothing would tell the user the section had been dropped.
             otherJob?.cancel()
             loadedPage = 0
-            if (!preserveResults) _results.value = searchRepository.cachedSearchPage(q, plat, 1)?.games.orEmpty()
+            if (!preserveResults) _results.value = searchRepository.cachedSearchPage(effective(q), plat, 1)?.games.orEmpty()
             _otherResults.value = emptyList()
             _otherLoading.value = false
             _sourceNotice.value = null
@@ -260,7 +269,7 @@ class SearchViewModel @Inject constructor(
             _pageState.value = _pageState.value.first to null
             try {
                 kotlinx.coroutines.withTimeout(12000) {
-                    searchRepository.searchGamesUpdates(q, plat, page).collect { result ->
+                    searchRepository.searchGamesUpdates(effective(q), plat, page).collect { result ->
                         if (requestGeneration == generation) {
                             val merged = (if (page == 1) result.games else _results.value + result.games).distinctBy { it.id }
                             _results.value = merged

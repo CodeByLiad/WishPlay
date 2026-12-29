@@ -3,7 +3,7 @@ package com.jinatra.wishplay.domain.model
 import java.time.LocalDate
 
 fun validReleaseDate(value: String?): String? = value?.let {
-    runCatching { LocalDate.parse(it).toString() }.getOrNull()
+    runCatching { LocalDate.parse(it).takeIf { day -> day.year <= LocalDate.now().year + 6 }?.toString() }.getOrNull()
 }
 
 /** A missing port date is unknown, even if another edition has already shipped. */
@@ -15,7 +15,9 @@ fun Map<String, String?>.displayReleaseDate(today: String = LocalDate.now().toSt
     else values.mapNotNull(::validReleaseDate).minOrNull()
 
 fun Game.forPlatform(platform: String): Game = if (platform == "All") this else
-    copy(platforms = platforms.filterKeys { it.equals(platform, ignoreCase = true) }, trackedPlatforms = null)
+    platform.split(",").let { wanted ->
+        copy(platforms = platforms.filterKeys { key -> wanted.any { it.equals(key, ignoreCase = true) } }, trackedPlatforms = null)
+    }
 
 fun Map<String, String?>.releaseGroups(): Map<String, List<String>> = entries
     .filter { validReleaseDate(it.value) != null }

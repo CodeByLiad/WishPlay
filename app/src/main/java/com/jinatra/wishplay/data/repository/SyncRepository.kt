@@ -7,6 +7,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.jinatra.wishplay.data.local.dao.WishlistDao
 import com.jinatra.wishplay.data.local.entity.GameEntity
+import com.jinatra.wishplay.data.local.entity.LibraryEntryEntity
+import com.jinatra.wishplay.domain.model.PlayStatus
 import com.jinatra.wishplay.data.local.entity.WishlistItemEntity
 import com.jinatra.wishplay.data.local.prefs.UserPreferences
 import com.jinatra.wishplay.domain.model.SyncState
@@ -19,6 +21,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,7 +48,9 @@ data class CloudWishlistItem(
     val trackedPlatformsJson: String? = null,
     val title: String? = null,
     val coverUrl: String? = null,
-    val releaseEvidenceJson: String = "{}"
+    val releaseEvidenceJson: String = "{}",
+    /** Play status and ownership; absent for games that were never touched. */
+    val libraryJson: String? = null
 ) {
     /** Convert to Firestore map for set/merge operations. */
     fun toFirestoreMap(): Map<String, Any?> = mapOf(
@@ -59,7 +69,7 @@ data class CloudWishlistItem(
         "coverUrl" to coverUrl,
         "releaseEvidenceJson" to releaseEvidenceJson,
         "serverTs" to Timestamp.now()
-    )
+    ) + (libraryJson?.let { mapOf("libraryJson" to it) } ?: emptyMap())
 
     companion object {
         fun fromFirestoreMap(map: Map<String, Any?>, docId: String): CloudWishlistItem =
@@ -77,7 +87,8 @@ data class CloudWishlistItem(
                 trackedPlatformsJson = map["trackedPlatformsJson"] as? String,
                 title = map["title"] as? String,
                 coverUrl = map["coverUrl"] as? String,
-                releaseEvidenceJson = map["releaseEvidenceJson"] as? String ?: "{}"
+                releaseEvidenceJson = map["releaseEvidenceJson"] as? String ?: "{}",
+                libraryJson = map["libraryJson"] as? String
             )
     }
 }
@@ -144,7 +155,8 @@ class SyncRepository @Inject constructor(
                         trackedPlatformsJson = item.trackedPlatformsJson,
                         title = game?.title,
                         coverUrl = game?.coverUrl,
-                        releaseEvidenceJson = game?.releaseEvidenceJson ?: "{}"
+                        releaseEvidenceJson = game?.releaseEvidenceJson ?: "{}",
+                        libraryJson = wishlistDao.getLibraryEntry(item.gameId)?.toCloudJson()
                     )
 
                     wishlistRef.document(item.gameId)
@@ -219,6 +231,10 @@ class SyncRepository @Inject constructor(
                             trackedPlatformsJson = remoteItem.trackedPlatformsJson
                         )
                     )
+                    remoteItem.libraryJson?.let { libraryFromCloud(remoteItem.gameId, it) }?.let { remote ->
+                        val local = wishlistDao.getLibraryEntry(remoteItem.gameId)
+                        if (local == null || remote.updatedAt > local.updatedAt) wishlistDao.saveLibraryEntry(remote)
+                    }
                     wishlistRepository.scheduleAlertsIfAvailable(remoteItem.gameId)
                     pulledCount++
                 }
@@ -260,3 +276,30 @@ class SyncRepository @Inject constructor(
             syncWishlist(forceFull = true)
         }
 }
+
+internal fun LibraryEntryEntity.toCloudJson(): String = buildJsonObject {
+    put("status", status)
+    put("timesBeaten", timesBeaten)
+    put("hoursPlayed", hoursPlayed)
+    put("rating", rating)
+    put("notes", notes)
+    put("owned", Json.parseToJsonElement(ownedJson))
+    put("updatedAt", updatedAt)
+}.toString()
+
+/** Null when the cloud value is unreadable, so a bad document never replaces what is on the phone. */
+internal fun libraryFromCloud(gameId: String, json: String): LibraryEntryEntity? = runCatching {
+    val o = Json.parseToJsonElement(json).jsonObject
+    fun text(key: String) = o[key]?.jsonPrimitive?.content
+    fun number(key: String) = text(key)?.toIntOrNull() ?: 0
+    LibraryEntryEntity(
+        gameId = gameId,
+        status = PlayStatus.valueOf(text("status")!!).name,
+        timesBeaten = number("timesBeaten").coerceIn(0, 999),
+        hoursPlayed = number("hoursPlayed").coerceIn(0, 100_000),
+        rating = number("rating").coerceIn(0, 5),
+        notes = text("notes").orEmpty().take(20_000),
+        ownedJson = (o["owned"] ?: JsonArray(emptyList())).toString(),
+        updatedAt = text("updatedAt")!!.toLong()
+    )
+}.getOrNull()

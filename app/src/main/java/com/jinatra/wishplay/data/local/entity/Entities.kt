@@ -63,7 +63,25 @@ data class GameWithWishlist(
         parentColumn = "id",
         entityColumn = "gameId"
     )
-    val wishlistItem: WishlistItemEntity?
+    val wishlistItem: WishlistItemEntity?,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "gameId"
+    )
+    val library: LibraryEntryEntity? = null
+)
+
+/** What the player did with a game. Kept apart from the wishlist so upgrades never rewrite saved games. */
+@Entity(tableName = "library")
+data class LibraryEntryEntity(
+    @PrimaryKey val gameId: String,
+    val status: String = "WISHLIST",
+    val timesBeaten: Int = 0,
+    val hoursPlayed: Int = 0,
+    val rating: Int = 0,
+    val notes: String = "",
+    val ownedJson: String = "[]",
+    val updatedAt: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "scheduled_alerts")
