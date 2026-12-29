@@ -110,7 +110,6 @@ class WishPlayApiServiceImpl @Inject constructor(
                 if (page == 1) sources["Wikidata"] = { GameSearchPage(wikidata.upcoming(platform)) }
                 if (platform in listOf("All", "PC")) sources["Steam"] = { stores.upcomingSteamPage(page) }
             } else {
-            if (query.isNotBlank() && page == 1) sources["Wikidata"] = { GameSearchPage(wikidata.search(query, platform)) }
             if (platform != "Switch 2") sources["RAWG"] = { searchRawgPage(query, platform, page) }
             if (platform in listOf("All", "Switch", "Switch 2")) sources["Nintendo"] = { nintendo.search(query, platform, page) }
             if (platform in listOf("All", "PS4", "PS5")) sources["PlayStation Store"] = { playStation.search(query, platform, page) }
@@ -123,6 +122,8 @@ class WishPlayApiServiceImpl @Inject constructor(
                 if (platform in listOf("All", "iOS")) sources["App Store"] = { GameSearchPage(stores.searchApple(query)) }
                 if (platform in listOf("All", "Android")) sources["Google Play"] = { GameSearchPage(googlePlay.search(query)) }
             }
+            // Last, so these entries without artwork list below the stores' results.
+            if (query.isNotBlank() && page == 1) sources["Wikidata"] = { GameSearchPage(wikidata.search(query, platform)) }
             }
             val responses = linkedMapOf<String, Result<GameSearchPage>>()
             val lock = Mutex()
@@ -158,7 +159,8 @@ class WishPlayApiServiceImpl @Inject constructor(
                         }
                         val warnings = (groups.mapNotNull { (name, members) ->
                             when {
-                                members.none { responses[it]?.isFailure == true } -> null
+                                // Wikidata only adds to the stores, so its failure is not worth a notice.
+                                name == "Wikidata" || members.none { responses[it]?.isFailure == true } -> null
                                 members.any { responses[it]?.isSuccess == true } -> "$name search is limited; some results could not load."
                                 name == "RAWG" -> "RAWG is unavailable; showing store results."
                                 else -> "$name is unavailable; other results are still shown."

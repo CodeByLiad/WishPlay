@@ -74,9 +74,12 @@ class ConsoleCatalogRegressionTest {
         val last = api.searchGamesPage("Example + deluxe", "Switch 2", 2)
         assertEquals("nintendo_163", last.games.single().id)
         assertFalse(last.hasMore)
-        assertEquals(listOf("0", "40"), paths.map { it.queryParameter("start") })
-        assertTrue(paths.all { it.host == "search.nintendo-europe.com" })
-        assertEquals("Example \\+ deluxe", paths.first().queryParameter("q"))
+        val store = paths.filter { it.host == "search.nintendo-europe.com" }
+        assertEquals(listOf("0", "40"), store.map { it.queryParameter("start") })
+        // Wikidata is asked too, on the first page only. RAWG has no Switch 2 list.
+        assertEquals(1, paths.count { it.host == "query.wikidata.org" })
+        assertEquals(store.size + 1, paths.size)
+        assertEquals("Example \\+ deluxe", store.first().queryParameter("q"))
     }
 
     @Test fun microsoftChecksAllowedPlatformsRatherThanAssumingEveryGameIsXbox() {

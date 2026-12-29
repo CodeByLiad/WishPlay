@@ -1,5 +1,6 @@
 package com.jinatra.wishplay
 
+import androidx.compose.ui.test.onNodeWithTag
 import android.graphics.Bitmap
 import android.view.WindowInsets
 import androidx.compose.ui.test.*
@@ -74,19 +75,19 @@ class AppUiRegressionTest {
         try {
             ActivityScenario.launch<MainActivity>(intent).use {
                 compose.waitUntil(20000) { compose.onAllNodesWithText("Platforms to track").fetchSemanticsNodes().isNotEmpty() }
-                // The chips sit in their own sideways row, so scroll the page to what follows them first.
-                compose.onNodeWithText("Your notes").performScrollTo()
-                compose.onAllNodesWithText("PC").onLast().performClick()
+                compose.onNodeWithTag("Remind me for").performScrollTo().performClick()
+                compose.onNodeWithTag("option:PC").performClick()
                 compose.waitUntil(5000) { runBlocking { repository.observeGameById(game.id).first()?.trackedPlatforms == setOf("PC") &&
                     alertDao.getPendingAlertsForGame(game.id).size == 2 } }
-                compose.onAllNodesWithText("PS5").onLast().performClick()
+                compose.onNodeWithTag("option:PS5").performClick()
                 compose.waitUntil(5000) { runBlocking { repository.observeGameById(game.id).first()?.trackedPlatforms == setOf("PC", "PS5") &&
                     alertDao.getPendingAlertsForGame(game.id).size == 4 } }
+                compose.onNodeWithText("Done").performClick()
                 screenshot("platform-preferences")
             }
             ActivityScenario.launch<MainActivity>(intent).use {
                 compose.waitUntil(20000) { compose.onAllNodesWithText("Platforms to track").fetchSemanticsNodes().isNotEmpty() }
-                compose.onAllNodesWithText("PS5").onLast().assertIsSelected()
+                compose.onNodeWithText("Remind me for: PC, PS5").assertExists()
             }
         } finally { runBlocking { repository.removeGameFromWishlist(game.id) } }
     }
