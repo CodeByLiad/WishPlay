@@ -374,13 +374,26 @@ fun SearchScreen(
                                 "Nintendo" to "https://www.nintendo.com/en-gb/Games/",
                                 "PlayStation" to "https://store.playstation.com",
                                 "Microsoft" to "https://www.xbox.com/games",
-                                "Epic" to "https://store.epicgames.com"
+                                "Epic" to "https://store.epicgames.com",
+                                "Wikipedia" to "https://en.wikipedia.org",
+                                "GOG" to "https://www.gog.com"
                             ).forEach { (name, url) ->
                                 Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.clickable { uriHandler.openUri(url) }.padding(vertical = 12.dp))
                             }
                         }
                     }
+                }
+
+                if (inputState.text.isNotBlank()) item {
+                    com.jinatra.wishplay.ui.road.Pill(
+                        "Search the web",
+                        {
+                            val words = android.net.Uri.encode("${inputState.text} game release date")
+                            uriHandler.openUri("https://www.google.com/search?q=$words")
+                        },
+                        Modifier.fillMaxWidth(), filled = false
+                    )
                 }
 
                 // Bottom note
@@ -479,9 +492,11 @@ fun SearchResultRow(
         game.id.startsWith("ps_") -> "PlayStation Store"
         game.id.startsWith("epic_") -> "Epic Games Store"
         game.id.startsWith("wd_") -> "Wikidata"
+        game.id.startsWith("wp_") -> "Wikipedia"
+        game.id.startsWith("gog_") -> "GOG"
         else -> "RAWG"
     }
-    val platformsText = if (selectedPlatform == "All") game.platforms.keys.joinToString(", ") else selectedPlatform.replace(",", ", ")
+    val platformsText = if (selectedPlatform == "All") game.platforms.keys.joinToString(", ").ifEmpty { "Platforms not announced" } else selectedPlatform.replace(",", ", ")
 
     val buttonCornerRadius by animateDpAsState(
         targetValue = if (game.inWishlist) 24.dp else 16.dp,

@@ -63,6 +63,8 @@ class WishPlayApiServiceImpl @Inject constructor(
     private val playStation = PlayStationCatalog(this.client)
     private val epic = EpicCatalog(this.client)
     private val wikidata = WikidataCatalog(this.client)
+    private val wikipedia = WikipediaCatalog(this.client)
+    private val gog = GogCatalog(this.client)
 
     // RAWG Live Video Game Database API
     private val rawgApiKey = "0daeeb89a3e440e7864d61b5e2a94d26"
@@ -119,11 +121,13 @@ class WishPlayApiServiceImpl @Inject constructor(
             if (page == 1) {
                 if (platform in listOf("All", "PC", "Xbox Series")) sources["Microsoft Store"] = { GameSearchPage(microsoft.search(query, platform)) }
                 if (platform in listOf("All", "PC")) sources["Steam"] = { GameSearchPage(stores.searchSteam(query)) }
+                if (platform in listOf("All", "PC") && query.isNotBlank()) sources["GOG"] = { GameSearchPage(gog.search(query)) }
                 if (platform in listOf("All", "iOS")) sources["App Store"] = { GameSearchPage(stores.searchApple(query)) }
                 if (platform in listOf("All", "Android")) sources["Google Play"] = { GameSearchPage(googlePlay.search(query)) }
             }
             // Last, so these entries without artwork list below the stores' results.
             if (query.isNotBlank() && page == 1) sources["Wikidata"] = { GameSearchPage(wikidata.search(query, platform)) }
+            if (query.isNotBlank() && page == 1) sources["Wikipedia"] = { GameSearchPage(wikipedia.search(query, platform)) }
             }
             val responses = linkedMapOf<String, Result<GameSearchPage>>()
             val lock = Mutex()
@@ -132,7 +136,10 @@ class WishPlayApiServiceImpl @Inject constructor(
                 lock.withLock {
                     responses[name] = response
                     val complete = responses.size == sources.size
-                    if (complete && responses.values.none { it.isSuccess }) {
+                    // An empty answer from an extra source must not hide that every store failed.
+                    val nothingLoaded = responses.none { (name, result) -> result.isSuccess &&
+                        (name !in listOf("Wikidata", "Wikipedia", "GOG") || result.getOrNull()?.games?.isNotEmpty() == true) }
+                    if (complete && nothingLoaded) {
                         if (snapshot == null) throw IOException("Game providers are unavailable", response.exceptionOrNull())
                         send(snapshot.page.copy(isComplete = true, warnings = listOf("Showing saved results. Providers are unavailable; try again to refresh.")))
                         return@withLock
@@ -140,7 +147,12 @@ class WishPlayApiServiceImpl @Inject constructor(
                     val base = responses["RAWG"]?.getOrNull()?.games.orEmpty()
                     val additions = sources.keys.filter { it != "RAWG" }.flatMap { responses[it]?.getOrNull()?.games.orEmpty() }
                     val queryKey = catalogTitleKey(query)
-                    val merged = mergeVerifiedListings(base + additions)
+                    // Wikipedia and Wikidata describe the same article; show the fuller one only.
+                    val described = additions.filter { it.id.startsWith("wp_") }.map { catalogTitleKey(it.title) }.toSet()
+                    val merged = mergeVerifiedListings(base + additions.filterNot {
+                        it.id.startsWith("wd_") && it.platforms.values.all { date -> date == null } &&
+                            catalogTitleKey(it.title) in described
+                    })
                     val today = java.time.LocalDate.now().toString()
                     val games = if (upcoming) merged
                         // Coming soon keeps each source's own order (most wanted first) and drops
@@ -160,7 +172,7 @@ class WishPlayApiServiceImpl @Inject constructor(
                         val warnings = (groups.mapNotNull { (name, members) ->
                             when {
                                 // Wikidata only adds to the stores, so its failure is not worth a notice.
-                                name == "Wikidata" || members.none { responses[it]?.isFailure == true } -> null
+                                name == "Wikidata" || name == "Wikipedia" || name == "GOG" || members.none { responses[it]?.isFailure == true } -> null
                                 members.any { responses[it]?.isSuccess == true } -> "$name search is limited; some results could not load."
                                 name == "RAWG" -> "RAWG is unavailable; showing store results."
                                 else -> "$name is unavailable; other results are still shown."
@@ -220,12 +232,15 @@ class WishPlayApiServiceImpl @Inject constructor(
     }
 
     override suspend fun getGameDetails(id: String, titleHint: String?): GameDto? = withContext(Dispatchers.IO) {
-        if (id.startsWith("epic_")) epic.details(id, titleHint) else getGameDetails(id)
+        // GOG has no lookup by id, so its entry is found again by name.
+        if (id.startsWith("gog_")) gog.search(titleHint.orEmpty()).firstOrNull { it.id == id }
+        else if (id.startsWith("epic_")) epic.details(id, titleHint) else getGameDetails(id)
     }
 
     override suspend fun getGameDetails(id: String): GameDto? = withContext(Dispatchers.IO) {
         if (id.startsWith("epic_")) return@withContext epic.cachedDetails(id)
         if (id.startsWith("wd_")) return@withContext wikidata.details(id)
+        if (id.startsWith("wp_")) return@withContext wikipedia.details(id)
         if (id.startsWith("nintendo_")) return@withContext nintendo.details(id)
         if (id.startsWith("microsoft_")) return@withContext microsoft.details(id)
         if (id.startsWith("ps_")) return@withContext playStation.details(id)
