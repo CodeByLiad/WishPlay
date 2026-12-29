@@ -16,6 +16,8 @@ internal class WikidataCatalog(private val client: OkHttpClient) {
         "PC" to "Q1406", "PS5" to "Q63184502", "PS4" to "Q5014725", "Xbox Series" to "Q98973368",
         "Switch" to "Q19610114", "Switch 2" to "Q122761124", "Android" to "Q94", "iOS" to "Q48493"
     )
+    /** A released video game, or one Wikidata still files as in development. */
+    private val isGame = "VALUES ?type { wd:Q7889 wd:Q64170203 } ?g wdt:P31 ?type"
     private val platformNames = platformIds.entries.associate { it.value to it.key }
 
     suspend fun search(query: String, platform: String): List<GameDto> {
@@ -24,7 +26,7 @@ internal class WikidataCatalog(private val client: OkHttpClient) {
         return games(
             "SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint \"www.wikidata.org\"; " +
                 "wikibase:api \"EntitySearch\"; mwapi:search \"$term\"; mwapi:language \"en\". " +
-                "?g wikibase:apiOutputItem mwapi:item. } ?g wdt:P31 wd:Q7889.",
+                "?g wikibase:apiOutputItem mwapi:item. } $isGame.",
             platform
         )
     }
@@ -34,7 +36,7 @@ internal class WikidataCatalog(private val client: OkHttpClient) {
         val today = LocalDate.now()
         val wanted = platformIds[platform]?.let { "?g wdt:P400 wd:$it." }.orEmpty()
         return games(
-            "{ SELECT DISTINCT ?g WHERE { ?g wdt:P31 wd:Q7889; wdt:P577 ?d. $wanted " +
+            "{ SELECT DISTINCT ?g WHERE { $isGame. ?g wdt:P577 ?d. $wanted " +
                 "FILTER(?d >= \"${today}T00:00:00Z\"^^xsd:dateTime && ?d < \"${today.plusYears(3)}T00:00:00Z\"^^xsd:dateTime) } LIMIT 80 }",
             platform
         ).sortedBy { it.platforms.values.filterNotNull().filter { day -> day >= today.toString() }.minOrNull() ?: "9999" }

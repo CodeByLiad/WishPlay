@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,10 +35,17 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-private data class Stop(val game: Game, val date: LocalDate?, val days: Int?, val quietDays: Int)
+private data class Stop(val game: Game, val date: LocalDate?, val days: Int?, val quietDays: Int, val released: Boolean = false)
 
 private val shortDate = DateTimeFormatter.ofPattern("MMM\nd", Locale.getDefault())
 private val longDate = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
+private val releasedOn = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
+private val releasedStamp = DateTimeFormatter.ofPattern("MMM\nyyyy", Locale.getDefault())
+
+/** Games already out, newest first. They follow the upcoming ones on the road. */
+private fun releasedStops(games: List<Game>): List<Stop> = games.filter { it.status() == ReleaseStatus.OUT_NOW }
+    .map { game -> Stop(game, game.releaseDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }, null, 0, released = true) }
+    .sortedByDescending { it.date ?: LocalDate.MIN }
 
 private fun stopsFor(games: List<Game>, today: LocalDate): Pair<List<Stop>, List<Stop>> {
     var previous = today
@@ -72,8 +78,8 @@ fun RoadScreen(
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.onNotificationPermissionResult(it) }
     val today = LocalDate.now()
     val (dated, unknown) = remember(state.games, today) { stopsFor(state.games, today) }
-    val released = remember(state.games) { state.games.filter { it.status() == ReleaseStatus.OUT_NOW } }
-    val stops = dated + unknown
+    val released = remember(state.games) { releasedStops(state.games) }
+    val stops = dated + unknown + released
     val list = rememberLazyListState()
 
     // The header follows whichever stop sits closest to the upper third of the road.
@@ -83,6 +89,7 @@ fun RoadScreen(
             val line = info.viewportStartOffset + (info.viewportEndOffset - info.viewportStartOffset) * .28f
             val visible = info.visibleItemsInfo.filter { it.key is String }
             val key = if (!list.canScrollBackward) stops.firstOrNull()?.game?.id
+            else if (!list.canScrollForward) stops.lastOrNull()?.game?.id
             else visible.minByOrNull { kotlin.math.abs(it.offset + it.size / 2 - line) }?.key as? String
             stops.firstOrNull { it.game.id == key } ?: stops.firstOrNull()
         }
@@ -95,23 +102,22 @@ fun RoadScreen(
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    // A countdown only makes sense when something is still on the way.
-                    if (focused != null) Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val days = focused?.days
-                        Text(days?.toString() ?: "?", color = Color.White, fontSize = 72.sp, lineHeight = 74.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(
-                            when { days == 1 -> "day\nto go"; else -> "days\nto go" },
-                            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 20.sp,
-                            modifier = Modifier.padding(bottom = 10.dp)
-                        )
-                    }
-                    if (focused == null && state.games.isNotEmpty()) {
-                        Text("All caught up", color = Color.White, style = MaterialTheme.typography.headlineLarge)
-                        Text(if (released.size == 1) "1 game ready to play" else "${released.size} games ready to play", color = Color.White)
-                    }
                     focused?.let { stop ->
+                        if (stop.released) Text("Released", color = Color.White, fontSize = 52.sp, lineHeight = 74.sp, fontWeight = FontWeight.ExtraBold)
+                        else Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(stop.days?.toString() ?: "?", color = Color.White, fontSize = 72.sp, lineHeight = 74.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                if (stop.days == 1) "day\nto go" else "days\nto go",
+                                color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 20.sp,
+                                modifier = Modifier.padding(bottom = 10.dp)
+                            )
+                        }
                         Text(
-                            stop.date?.let { "until ${stop.game.title}, ${it.format(longDate)}" } ?: "${stop.game.title}: date not announced",
+                            when {
+                                stop.released -> stop.game.title + stop.date?.let { ", ${it.format(releasedOn)}" }.orEmpty()
+                                stop.date != null -> "until ${stop.game.title}, ${stop.date.format(longDate)}"
+                                else -> "${stop.game.title}: date not announced"
+                            },
                             color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -131,7 +137,10 @@ fun RoadScreen(
             } else {
                 LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp, bottom = 130.dp)) {
                     stops.forEach { stop ->
-                        if (stop.date != null) item {
+                        if (stop.game.id == released.firstOrNull()?.game?.id) item {
+                            Text("Ready to play", color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 20.dp, top = 28.dp))
+                        }
+                        if (stop.date != null && !stop.released) item {
                             Box(Modifier.fillMaxWidth().height((18 + stop.quietDays * 2).coerceAtMost(140).dp)) {
                                 RoadLine()
                                 if (stop.quietDays > 9) Text("${stop.quietDays} days of nothing", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp,
@@ -140,27 +149,13 @@ fun RoadScreen(
                         } else item { Box(Modifier.fillMaxWidth().height(18.dp)) { RoadLine() } }
                         item(key = stop.game.id) { StopRow(stop, stop.game.id == focused?.game?.id) { onOpenGame(stop.game.id) } }
                     }
-                    if (stops.isEmpty()) item {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    if (dated.isEmpty() && unknown.isEmpty()) item {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
                             Text("Nothing on the way. Add a game that is not out yet to start a countdown.", color = Color.White, modifier = Modifier.padding(bottom = 12.dp))
                             Pill("Find upcoming games", onAddGame, Modifier.fillMaxWidth())
                         }
                     }
                     item { Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) { Pill("Open calendar", onCalendar, filled = false) } }
-                    if (released.isNotEmpty()) {
-                        item {
-                            Text("Ready to play", color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 20.dp, top = 34.dp, bottom = 12.dp))
-                        }
-                        items(released.chunked(3)) { row ->
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { game ->
-                                    Cover(game, Modifier.weight(1f).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp))
-                                        .clickable(onClickLabel = game.title, role = Role.Button) { onOpenGame(game.id) })
-                                }
-                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -193,7 +188,7 @@ private fun StopRow(stop: Stop, focused: Boolean, onClick: () -> Unit) {
     val scale by animateFloatAsState(if (focused) 1f else .94f, label = "scale")
     Box(Modifier.fillMaxWidth().height(214.dp)) {
         RoadLine()
-        Text(stop.date?.format(shortDate) ?: "TBA", color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold,
+        Text(stop.date?.format(if (stop.released) releasedStamp else shortDate) ?: if (stop.released) "Out" else "TBA", color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 58.dp).width(76.dp))
         Box(Modifier.padding(start = 30.dp, top = 96.dp).size(16.dp).clip(CircleShape).background(Color.White))
         Box(
