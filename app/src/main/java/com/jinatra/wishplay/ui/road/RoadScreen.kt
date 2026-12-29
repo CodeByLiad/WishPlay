@@ -94,8 +94,10 @@ fun RoadScreen(
             stops.firstOrNull { it.game.id == key } ?: stops.firstOrNull()
         }
     }
-    val tint by animateColorAsState(gameTint(focused?.game?.hueHex ?: "#1D3B8F"), label = "tint")
-    SideEffect { edgeTint = tint }
+    val tint by animateColorAsState(gameTint(focused?.game?.let { posterHex(it) } ?: "#1D3B8F"), label = "tint")
+    // Read here, not inside the effect, so the bars follow every change of colour.
+    val barColour = tint
+    SideEffect { edgeTint = barColour }
 
     OnColour {
     Box(Modifier.fillMaxSize().background(tint)) {
@@ -188,7 +190,7 @@ private fun StopRow(stop: Stop, focused: Boolean, onClick: () -> Unit) {
     val scale by animateFloatAsState(if (focused) 1f else .94f, label = "scale")
     Box(Modifier.fillMaxWidth().height(214.dp)) {
         RoadLine()
-        Text(stop.date?.format(if (stop.released) releasedStamp else shortDate) ?: if (stop.released) "Out" else "TBA", color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold,
+        Text(stop.date?.format(if (stop.released) releasedStamp else shortDate) ?: if (stop.released) "Out" else stop.game.expectedYear?.let { "TBA\n$it" } ?: "TBA", color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 58.dp).width(76.dp))
         Box(Modifier.padding(start = 30.dp, top = 96.dp).size(16.dp).clip(CircleShape).background(Color.White))
         Box(

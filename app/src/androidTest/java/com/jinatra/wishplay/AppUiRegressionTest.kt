@@ -59,6 +59,29 @@ class AppUiRegressionTest {
         }
     }
 
+    @Test fun removingAGameClosesItsPage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val entryPoint = EntryPointAccessors.fromApplication(context.applicationContext, BootReceiverEntryPoint::class.java)
+        val repository = WishlistRepository(entryPoint.wishlistDao(), entryPoint.alertScheduler(), entryPoint.userPreferences())
+        val game = Game("c_ui_remove", "Removable game", isCustom = true, platforms = mapOf("PC" to "2027-03-01"))
+        runBlocking {
+            UserPreferences(context).setOnboardingDone(true)
+            UserPreferences(context).setNotificationsAsked(true)
+            repository.saveGame(game)
+            repository.addGameToWishlist(game.id).getOrThrow()
+        }
+        val intent = Intent(context, MainActivity::class.java).putExtra("extra_game_id", game.id)
+        try {
+            ActivityScenario.launch<MainActivity>(intent).use {
+                compose.waitUntil(20000) { compose.onAllNodesWithText("Platforms to track").fetchSemanticsNodes().isNotEmpty() }
+                compose.onAllNodesWithText("Remove from list").onFirst().performScrollTo().performClick()
+                compose.onNodeWithText("Remove").performClick()
+                compose.waitUntil(10000) { compose.onAllNodesWithText("Platforms to track").fetchSemanticsNodes().isEmpty() &&
+                    compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
+            }
+        } finally { runBlocking { repository.removeGameFromWishlist(game.id) } }
+    }
+
     @Test fun perGamePlatformChoicesPersist() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val entryPoint = EntryPointAccessors.fromApplication(context.applicationContext, BootReceiverEntryPoint::class.java)
