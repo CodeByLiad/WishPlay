@@ -1,9 +1,9 @@
 {
-  "versionCode": 10,
-  "versionName": "1.6.0",
-  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.6.0/WishPlay-1.6.0-Jinatra.apk",
-  "sha256": "c4e9aeda333369ac269fa6528b73ed7d52474d1d1e06ba82518da3babbae1b38",
+  "versionCode": 11,
+  "versionName": "1.6.1",
+  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.6.1/WishPlay-1.6.1-Jinatra.apk",
+  "sha256": "3a92431aa6448a5b6963d527fcc173fddec821d0a4a6dfa1d0f7466486d07598",
   "minSupportedVersionCode": 1,
-  "releaseNotes": "New home screen, nine themes, more upcoming games. Signed with a new key: export a backup, uninstall the old app, then install this one.",
-  "publishedAt": "2026-12-29T16:05:11Z"
+  "releaseNotes": "Home colour now matches each game's poster, removing a game closes its page, and announced games can show their release year.",
+  "publishedAt": "2026-12-29T17:21:03Z"
 }
