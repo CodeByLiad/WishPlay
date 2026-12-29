@@ -13,6 +13,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -52,13 +55,27 @@ fun MyGamesScreen(
     onOpenGame: (String) -> Unit,
     onAddGame: () -> Unit,
     onStats: () -> Unit,
-    onDeals: () -> Unit
+    onDeals: () -> Unit,
+    /** How many of these games are on sale today; null while that is unknown. */
+    onSale: Int? = null
 ) {
     var grid by rememberSaveable { mutableStateOf(true) }
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     val shown = games.filter { filter == null || it.playStatus.name == filter }.sortedBy { it.orderIndex }
 
-    RoadPage("My games", onBack, action = { Pill(if (grid) "List view" else "Grid view", { grid = !grid }, filled = false) }) {
+    RoadPage("My games", onBack, action = {
+        androidx.compose.material3.FilledIconButton(onClick = { grid = !grid }, modifier = Modifier.size(48.dp)) {
+            Icon(if (grid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
+                contentDescription = if (grid) "List view" else "Grid view")
+        }
+    }, floating = { Pill("Add a game", onAddGame) }) {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SummaryCard(onSale?.toString() ?: "–", "on sale now", Color(0xFF0F6B4C), onDeals, Modifier.weight(1f))
+                val beaten = games.count { it.timesBeaten > 0 }
+                SummaryCard("$beaten", if (beaten == 1) "game beaten" else "games beaten", Color(0xFF5B3FA8), onStats, Modifier.weight(1f))
+            }
+        }
         item {
             val statuses = listOf<Pair<String?, String>>(null to "All ${games.size}") +
                 PlayStatus.entries.map { status -> status.name to "${status.label} ${games.count { it.playStatus == status }}" }
@@ -88,9 +105,17 @@ fun MyGamesScreen(
         } else {
             items(shown, key = { it.id }) { game -> GameLine(game, note(game), { onOpenGame(game.id) }) }
         }
-        item { Pill("Deals on your games", onDeals, Modifier.fillMaxWidth(), filled = false) }
-        item { Pill("Your stats", onStats, Modifier.fillMaxWidth(), filled = false) }
-        item { Pill("Add a game", onAddGame, Modifier.fillMaxWidth()) }
+    }
+}
+
+@Composable
+private fun SummaryCard(number: String, label: String, colour: Color, onClick: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(20.dp)).background(colour).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Text(number, color = Color.White, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Black)
+        Text("$label  ›", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 }
 

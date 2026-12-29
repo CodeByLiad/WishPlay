@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -175,7 +176,11 @@ fun WishPlayApp(
         composable(Screen.Library.route) {
             val library: com.jinatra.wishplay.ui.library.LibraryViewModel = hiltViewModel()
             val games by library.games.collectAsState()
+            val store: com.jinatra.wishplay.ui.store.StoreViewModel = hiltViewModel()
+            val sales by store.sales.collectAsState()
+            LaunchedEffect(games.size) { store.loadSales() }
             com.jinatra.wishplay.ui.library.MyGamesScreen(
+                onSale = sales.items?.takeUnless { sales.failed }?.size,
                 games = games,
                 onBack = { navController.popBackStack() },
                 onOpenGame = openGame,

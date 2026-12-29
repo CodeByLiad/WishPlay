@@ -143,22 +143,29 @@ fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, fille
 
 /** A page with a Back button, a large title and a scrolling body. */
 @Composable
-fun RoadPage(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? = null, content: LazyListScope.() -> Unit) {
-    LazyColumn(
-        Modifier.fillMaxSize().background(Ground),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Pill("Back", onBack, filled = false)
-                action?.invoke()
+fun RoadPage(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? = null,
+    floating: (@Composable () -> Unit)? = null, content: LazyListScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().background(Ground)) {
+        // Back and the page's own button stay put while the list scrolls under them.
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Pill("Back", onBack, filled = false)
+            action?.invoke()
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = if (floating != null) 96.dp else 40.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item {
+                Text(title, color = Ink, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
             }
+            content()
         }
-        item {
-            Text(title, color = Ink, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+        // The page's main action floats over the list, like the button bar on the home screen.
+        if (floating != null) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)) { floating() }
         }
-        content()
     }
 }
 

@@ -138,8 +138,9 @@ fun GameDetailsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = paddingValues.calculateBottomPadding() + 40.dp)
                 .verticalScroll(rememberScrollState())
+                // Inside the scroll, so the page reaches the bottom edge of the screen.
+                .padding(bottom = paddingValues.calculateBottomPadding() + 40.dp)
         ) {
             val gameColor = try {
                 Color(android.graphics.Color.parseColor(game.hueHex))
@@ -151,72 +152,11 @@ fun GameDetailsScreen(
             val tint = com.jinatra.wishplay.ui.road.gameTint(com.jinatra.wishplay.ui.road.posterHex(game))
             androidx.compose.runtime.SideEffect { com.jinatra.wishplay.ui.road.edgeTint = tint }
             val headlineDays = game.daysUntilRelease()
-            com.jinatra.wishplay.ui.theme.OnColour {
-            Column(
-                modifier = Modifier.fillMaxWidth().background(tint).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                com.jinatra.wishplay.ui.road.Pill("Back", onBack, filled = false)
-                com.jinatra.wishplay.ui.road.Cover(
-                    game.copy(coverUrl = game.coverUrl ?: game.logoUrl),
-                    Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp)
-                        .width(180.dp).height(240.dp).clip(RoundedCornerShape(22.dp))
-                )
-                Text(text = game.title, style = MaterialTheme.typography.headlineLarge, color = Color.White)
-                if (game.isCustom) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.tertiaryContainer)
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Text(
-                                    text = "Custom game",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "You added this yourself",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White
-                        )
-                    }
-                } else {
-                    Text(
-                        text = game.developer ?: "Unknown developer",
-                        fontFamily = BodyFontFamily,
-                        fontSize = 15.sp,
-                        color = Color.White
-                    )
-                }
-                if (headlineDays != null && headlineDays > 0) {
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("$headlineDays", style = MaterialTheme.typography.displayLarge.copy(fontSize = 56.sp, lineHeight = 60.sp), color = Color.White)
-                        Text(if (headlineDays == 1) "day to go" else "days to go", color = Color.White, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(bottom = 10.dp))
-                    }
-                } else if (headlineDays != null) {
-                    Text("Out now", style = MaterialTheme.typography.headlineMedium, color = Color.White)
-                }
-            }
-            }
+            // The header and the player's own actions share the poster colour.
+            Column(Modifier.fillMaxWidth().background(tint).padding(bottom = 16.dp)) {
+            com.jinatra.wishplay.ui.theme.OnColour { CountdownHeader(game, tint, headlineDays, onBack) }
             uiState.error?.let {
-                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Text(it, color = Color.White,
                     modifier = Modifier.padding(20.dp).clickable { viewModel.refresh() })
             }
             Spacer(modifier = Modifier.height(16.dp))
@@ -229,18 +169,15 @@ fun GameDetailsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ExpressiveButton(
-                    onClick = { if (game.inWishlist) showRemove = true else viewModel.toggleWishlist() },
+                // Removing sits at the bottom of the page, away from everyday taps.
+                if (game.inWishlist) Spacer(modifier = Modifier.weight(1f))
+                else ExpressiveButton(
+                    onClick = { viewModel.toggleWishlist() },
                     enabled = !uiState.isUpdating,
                     modifier = Modifier.weight(1f),
-                    style = if (game.inWishlist) ButtonStyle.TONAL else ButtonStyle.GOLD,
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (game.inWishlist) Icons.Default.Delete else Icons.Default.Add,
-                            contentDescription = null
-                        )
-                    },
-                    text = if (uiState.isUpdating) "Updating…" else if (game.inWishlist) "Remove from list" else "Add to wishlist"
+                    style = ButtonStyle.GOLD,
+                    leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = if (uiState.isUpdating) "Updating…" else "Add to wishlist"
                 )
 
                 if (game.inWishlist) {
@@ -272,12 +209,12 @@ fun GameDetailsScreen(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .border(BorderStroke(1.dp, customColors.outlineVariant), RoundedCornerShape(24.dp))
+                        .border(BorderStroke(1.dp, Color.White.copy(alpha = .5f)), RoundedCornerShape(24.dp))
                 ) {
                     Icon(
                         imageVector = Icons.Default.Share,
                         contentDescription = "Share",
-                        tint = MaterialTheme.colorScheme.onSurface
+                        tint = Color.White
                     )
                 }
             }
@@ -290,6 +227,7 @@ fun GameDetailsScreen(
                     )
                     com.jinatra.wishplay.ui.library.YoursCard(game, viewModel::updateLibrary)
                 }
+            }
             }
 
             // 5. Platform switcher
@@ -914,27 +852,16 @@ fun GameDetailsScreen(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            // 13. Remove Game / Add Game Bottom Button
-            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                if (game.inWishlist) {
-                    ExpressiveButton(
-                        onClick = { if (game.inWishlist) showRemove = true else viewModel.toggleWishlist() },
+            // 13. Remove Game Button
+            if (game.inWishlist) Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                ExpressiveButton(
+                    onClick = { showRemove = true },
                     enabled = !uiState.isUpdating,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = ButtonStyle.DANGER,
-                        leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
-                        text = "Remove from wishlist"
-                    )
-                } else {
-                    ExpressiveButton(
-                        onClick = { if (game.inWishlist) showRemove = true else viewModel.toggleWishlist() },
-                    enabled = !uiState.isUpdating,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = ButtonStyle.GOLD,
-                        leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
-                        text = "Add to wishlist"
-                    )
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                    style = ButtonStyle.DANGER,
+                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                    text = "Remove from wishlist"
+                )
             }
         }
     }
