@@ -1,5 +1,9 @@
 package com.jinatra.wishplay.ui.components
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,19 +44,28 @@ fun <T> Dropdown(
     isSelected: (T) -> Boolean,
     onPick: (T) -> Unit,
     modifier: Modifier = Modifier,
-    multi: Boolean = false
+    multi: Boolean = false,
+    /** A filled button with the label above the value; give it a width, as long values are cut short. */
+    tint: Color? = null
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
+        val content = if (tint != null) Color.White else MaterialTheme.colorScheme.onSurface
         Row(
-            Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer)
+            (if (tint != null) Modifier.fillMaxWidth() else Modifier)
+                .clip(CircleShape).background(tint ?: MaterialTheme.colorScheme.surfaceContainer)
                 .testTag(label).clickable(role = Role.DropdownList) { open = true }
                 .defaultMinSize(minHeight = 48.dp).padding(start = 18.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("$label: $value", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+            if (tint == null) Text("$label: $value", color = content, fontWeight = FontWeight.Bold)
+            else Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(label, color = content, fontSize = 11.sp, lineHeight = 14.sp)
+                Text(value, color = content, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = content)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Column(Modifier.width(320.dp).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
