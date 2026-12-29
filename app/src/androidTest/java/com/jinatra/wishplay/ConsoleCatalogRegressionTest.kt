@@ -76,9 +76,10 @@ class ConsoleCatalogRegressionTest {
         assertFalse(last.hasMore)
         val store = paths.filter { it.host == "search.nintendo-europe.com" }
         assertEquals(listOf("0", "40"), store.map { it.queryParameter("start") })
-        // Wikidata is asked too, on the first page only. RAWG has no Switch 2 list.
+        // Wikidata and Wikipedia are asked too, on the first page only. RAWG has no Switch 2 list.
         assertEquals(1, paths.count { it.host == "query.wikidata.org" })
-        assertEquals(store.size + 1, paths.size)
+        assertEquals(1, paths.count { it.host == "en.wikipedia.org" })
+        assertEquals(store.size + 2, paths.size)
         assertEquals("Example \\+ deluxe", store.first().queryParameter("q"))
     }
 

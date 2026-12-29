@@ -3,7 +3,7 @@ package com.jinatra.wishplay.domain.model
 import java.time.LocalDate
 
 fun validReleaseDate(value: String?): String? = value?.let {
-    runCatching { LocalDate.parse(it).takeIf { day -> day.year <= LocalDate.now().year + 6 }?.toString() }.getOrNull()
+    runCatching { LocalDate.parse(it).takeIf { day -> day.year in 1950..LocalDate.now().year + 6 }?.toString() }.getOrNull()
 }
 
 /** A missing port date is unknown, even if another edition has already shipped. */
