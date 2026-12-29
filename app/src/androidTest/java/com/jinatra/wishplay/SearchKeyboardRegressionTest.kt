@@ -24,7 +24,8 @@ class SearchKeyboardRegressionTest {
             compose.waitUntil(15000) { compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Add a game").performClick()
             compose.onNodeWithTag("Platform").performClick()
-            compose.onNodeWithText("Android").performClick()
+            compose.onNodeWithTag("option:Android").performClick()
+            compose.onNodeWithText("Done").performClick()
             compose.onNode(hasSetTextAction()).performClick()
             try { compose.waitUntil(5000) {
                 var shown = false

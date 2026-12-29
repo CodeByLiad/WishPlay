@@ -25,14 +25,17 @@ class ConsoleDiscoveryUiTest {
             compose.waitUntil(20000) { compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Add a game").performClick()
             compose.onNodeWithTag("Platform").performClick()
-            compose.onNodeWithText("PS5").performClick()
+            compose.onNodeWithTag("option:PS5").performClick()
+            compose.onNodeWithText("Done").performClick()
             compose.onNode(hasSetTextAction()).performTextInput("Astro Bot")
             compose.waitUntil(20000) { compose.onAllNodesWithText("ASTRO BOT").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("ASTRO BOT").performClick()
             compose.waitUntil(20000) { compose.onAllNodesWithText("2024-09-06", substring = true).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Back").performClick()
             compose.onNodeWithTag("Platform").performClick()
-            compose.onNodeWithText("Switch 2").performClick()
+            compose.onNodeWithTag("option:All").performClick()
+            compose.onNodeWithTag("option:Switch 2").performClick()
+            compose.onNodeWithText("Done").performClick()
             compose.onNode(hasSetTextAction()).performTextReplacement("Mario Kart World")
             compose.waitUntil(20000) { compose.onAllNodesWithText("Mario Kart World", useUnmergedTree = false).fetchSemanticsNodes().size > 1 }
             compose.onAllNodesWithText("Mario Kart World").filter(!hasSetTextAction()).onFirst().performClick()

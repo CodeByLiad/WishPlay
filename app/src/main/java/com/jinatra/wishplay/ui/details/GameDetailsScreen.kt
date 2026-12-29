@@ -326,10 +326,11 @@ fun GameDetailsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Dropdown(
                         label = "Remind me for",
-                        value = game.trackedPlatforms?.joinToString(", ") ?: "All platforms",
+                        value = game.trackedPlatforms?.let { if (it.size > 2) "${it.size} selected" else it.joinToString(", ") } ?: "All platforms",
                         options = listOf<Pair<String?, String>>(null to "All platforms") + game.platforms.keys.map { it to it },
                         isSelected = { if (it == null) game.trackedPlatforms == null else game.trackedPlatforms?.contains(it) == true },
-                        onPick = viewModel::trackPlatforms
+                        onPick = viewModel::trackPlatforms,
+                        multi = true
                     )
                 }
             }

@@ -1,5 +1,7 @@
 package com.jinatra.wishplay.data.repository
 
+import com.jinatra.wishplay.data.remote.dto.GameSearchPage
+import kotlinx.coroutines.flow.combine
 import com.jinatra.wishplay.data.local.dao.WishlistDao
 import com.jinatra.wishplay.data.local.prefs.UserPreferences
 import com.jinatra.wishplay.data.remote.api.WishPlayApiService
@@ -28,13 +30,6 @@ class SearchRepository @Inject constructor(
     private val wishlistDao: WishlistDao,
     private val userPreferences: UserPreferences
 ) {
-    val popularQueries = listOf(
-        "Minecraft",
-        "Genshin Impact",
-        "Stardew Valley",
-        "Elden Ring",
-        "Fortnite"
-    )
 
     val recentSearches: Flow<List<String>> = userPreferences.recentSearches
 
@@ -66,17 +61,24 @@ class SearchRepository @Inject constructor(
         )
     }
 
-    fun cachedSearchPage(query: String, platform: String, page: Int): SearchPageResult? =
-        apiService.cachedSearchPage(query, platform, page)?.let {
-            SearchPageResult(it.games.map { dto -> dto.toDomainModel() }, it.hasMore, it.warnings, it.isComplete)
-        }
+    // [platform] may list several ("PC,PS5"): each is searched on its own and the results are joined.
+    fun cachedSearchPage(query: String, platform: String, page: Int): SearchPageResult? {
+        val pages = platform.split(",").map { apiService.cachedSearchPage(query, it, page) ?: return null }
+        return pages.joined()
+    }
 
-    fun invalidateSearchPage(query: String, platform: String, page: Int) = apiService.invalidateSearchPage(query, platform, page)
+    fun invalidateSearchPage(query: String, platform: String, page: Int) =
+        platform.split(",").forEach { apiService.invalidateSearchPage(query, it, page) }
 
     fun searchGamesUpdates(query: String, platform: String, page: Int): Flow<SearchPageResult> =
-        apiService.searchGamesUpdates(query, platform, page).map {
-            SearchPageResult(it.games.map { dto -> dto.toDomainModel() }, it.hasMore, it.warnings, it.isComplete)
-        }
+        combine(platform.split(",").map { apiService.searchGamesUpdates(query, it, page) }) { it.toList().joined() }
+
+    private fun List<GameSearchPage>.joined() = SearchPageResult(
+        games = flatMap { it.games }.distinctBy { it.id }.map { it.toDomainModel() },
+        hasMore = any { it.hasMore },
+        warnings = flatMap { it.warnings }.distinct(),
+        isComplete = all { it.isComplete }
+    )
 
     /**
      * Games the platform filter excluded. Issued separately from [searchGamesPage] so a slow

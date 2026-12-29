@@ -158,12 +158,19 @@ fun SearchScreen(
                 onKeyboardAction = { viewModel.onSubmitSearch(); keyboardController?.hide() }
             )
 
+            val chosenPlatforms = uiState.selectedPlatform.split(",")
+            val platformLabel = chosenPlatforms.joinToString(", ") { platformShortNames[it] ?: it }
             Dropdown(
                 label = "Platform",
-                value = platformShortNames[uiState.selectedPlatform] ?: uiState.selectedPlatform,
+                value = if (chosenPlatforms.size > 2) "${chosenPlatforms.size} selected" else platformLabel,
                 options = platforms.map { it to (platformShortNames[it] ?: it) },
-                isSelected = { it == uiState.selectedPlatform },
-                onPick = viewModel::onPlatformSelected,
+                isSelected = { it in chosenPlatforms },
+                onPick = { picked ->
+                    val next = if (picked == "All") emptyList()
+                        else platforms.filter { it != "All" && (it in chosenPlatforms) != (it == picked) }
+                    viewModel.onPlatformSelected(next.joinToString(",").ifEmpty { "All" })
+                },
+                multi = true,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
             )
 
@@ -220,52 +227,6 @@ fun SearchScreen(
                         }
                     }
 
-                    // Popular right now
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Try a search",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                uiState.popularQueries.forEach { p ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                                            .clickable { inputState.setTextAndPlaceCursorAtEnd(p); viewModel.onSelectRecent(p) }
-                                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.AutoAwesome,
-                                                contentDescription = null,
-                                                tint = customColors.accent,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = p,
-                                                fontFamily = BodyFontFamily,
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 14.sp,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
 
                 // Section Title. Suppressed when every hit landed in the cross-platform section,
@@ -274,8 +235,8 @@ fun SearchScreen(
                     (uiState.otherPlatformResults.isEmpty() && !uiState.isOtherPlatformsLoading)) item {
                     val title = when {
                         uiState.query.isNotBlank() -> "Results"
-                        uiState.selectedPlatform == "All" -> "Explore all platforms"
-                        else -> "Explore ${platformShortNames[uiState.selectedPlatform]} games"
+                        uiState.selectedPlatform == "All" -> "Coming soon"
+                        else -> "Coming soon on $platformLabel"
                     }
                     Text(
                         text = title,
@@ -372,9 +333,8 @@ fun SearchScreen(
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            val label = platformShortNames[uiState.selectedPlatform] ?: uiState.selectedPlatform
                             Text(
-                                text = "Not listed on $label yet — these match your search on other platforms.",
+                                text = "Not listed on $platformLabel yet — these match your search on other platforms.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -518,9 +478,10 @@ fun SearchResultRow(
         game.id.startsWith("microsoft_") -> "Microsoft Store"
         game.id.startsWith("ps_") -> "PlayStation Store"
         game.id.startsWith("epic_") -> "Epic Games Store"
+        game.id.startsWith("wd_") -> "Wikidata"
         else -> "RAWG"
     }
-    val platformsText = if (selectedPlatform == "All") game.platforms.keys.joinToString(", ") else selectedPlatform
+    val platformsText = if (selectedPlatform == "All") game.platforms.keys.joinToString(", ") else selectedPlatform.replace(",", ", ")
 
     val buttonCornerRadius by animateDpAsState(
         targetValue = if (game.inWishlist) 24.dp else 16.dp,

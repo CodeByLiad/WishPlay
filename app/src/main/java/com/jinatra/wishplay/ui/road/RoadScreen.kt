@@ -95,14 +95,19 @@ fun RoadScreen(
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // A countdown only makes sense when something is still on the way.
+                    if (focused != null) Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         val days = focused?.days
-                        Text(days?.toString() ?: if (focused == null) "0" else "?", color = Color.White, fontSize = 72.sp, lineHeight = 74.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(days?.toString() ?: "?", color = Color.White, fontSize = 72.sp, lineHeight = 74.sp, fontWeight = FontWeight.ExtraBold)
                         Text(
-                            when { focused == null -> "games\nahead"; days == 1 -> "day\nto go"; else -> "days\nto go" },
+                            when { days == 1 -> "day\nto go"; else -> "days\nto go" },
                             color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 20.sp,
                             modifier = Modifier.padding(bottom = 10.dp)
                         )
+                    }
+                    if (focused == null && state.games.isNotEmpty()) {
+                        Text("All caught up", color = Color.White, style = MaterialTheme.typography.headlineLarge)
+                        Text(if (released.size == 1) "1 game ready to play" else "${released.size} games ready to play", color = Color.White)
                     }
                     focused?.let { stop ->
                         Text(
@@ -134,6 +139,12 @@ fun RoadScreen(
                             }
                         } else item { Box(Modifier.fillMaxWidth().height(18.dp)) { RoadLine() } }
                         item(key = stop.game.id) { StopRow(stop, stop.game.id == focused?.game?.id) { onOpenGame(stop.game.id) } }
+                    }
+                    if (stops.isEmpty()) item {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                            Text("Nothing on the way. Add a game that is not out yet to start a countdown.", color = Color.White, modifier = Modifier.padding(bottom = 12.dp))
+                            Pill("Find upcoming games", onAddGame, Modifier.fillMaxWidth())
+                        }
                     }
                     item { Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) { Pill("Open calendar", onCalendar, filled = false) } }
                     if (released.isNotEmpty()) {

@@ -88,7 +88,8 @@ class FeaturedPlaySearchTest {
                 compose.waitUntil(15000) { compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithText("Add a game").performClick()
                 compose.onNodeWithTag("Platform").performClick()
-                compose.onNodeWithText("Android").performClick()
+                compose.onNodeWithTag("option:Android").performClick()
+                compose.onNodeWithText("Done").performClick()
                 compose.onNode(hasSetTextAction()).performTextInput("off-road league online")
                 compose.waitUntil(15000) { compose.onAllNodesWithText("Offroad League Online").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithText("Offroad League Online").assertIsDisplayed()
