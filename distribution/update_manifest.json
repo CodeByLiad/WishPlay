@@ -1,9 +1,9 @@
 {
-  "versionCode": 13,
-  "versionName": "1.8.0",
-  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.8.0/WishPlay-1.8.0-Jinatra.apk",
-  "sha256": "7ec5c6fd8d290804de65aed9dcfada660aa54cfe54650c22e5e900fd393c3f75",
+  "versionCode": 14,
+  "versionName": "1.8.1",
+  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.8.1/WishPlay-1.8.1-Jinatra.apk",
+  "sha256": "f6b172eca92358bed71df55c81b310436a886eef40641e63151a1a7ac78b6049",
   "minSupportedVersionCode": 1,
-  "releaseNotes": "Redesigned game page and Free games screen, sale and beaten cards on My games, and one remove button.",
-  "publishedAt": "2026-12-29T19:17:30Z"
+  "releaseNotes": "The Free games filters stay side by side and are now coloured.",
+  "publishedAt": "2026-12-29T19:41:20Z"
 }
