@@ -49,19 +49,14 @@ Requires Android 8.0 or later. Every feature is free. Optional bKash donations: 
 ## Interface
 
 <p>
-  <img src="Docs/screenshots/1.3.0/library.png" width="240" alt="WishPlay artwork library" />
-  <img src="Docs/screenshots/1.3.0/settings.png" width="240" alt="Teal appearance and grouped settings" />
-  <img src="Docs/screenshots/1.3.0/requirements.png" width="240" alt="Steam PC requirements and storage" />
+  <img src="Docs/screenshots/1.8.0/home.png" width="240" alt="Release countdown road with upcoming games" />
+  <img src="Docs/screenshots/1.8.0/details.png" width="240" alt="Game page with countdown and release timeline" />
+  <img src="Docs/screenshots/1.8.0/my-games.png" width="240" alt="My games with sale and beaten cards" />
+  <img src="Docs/screenshots/1.8.0/free-games.png" width="240" alt="Free games with a top pick and three per row" />
+  <img src="Docs/screenshots/1.8.0/add-game.png" width="240" alt="Add a game with the coming soon list" />
 </p>
 
-Screens captured from the running Android app. [Verification details and limits](Docs/Release_Verification.md).
-
-Version 1.4.0 signed-APK captures show independent PC store results and PlayStation details:
-
-<p>
-  <img src="Docs/screenshots/1.4.0/pc-store-search.png" width="240" alt="PC search with visible Epic and Microsoft store names and source-specific date labels" />
-  <img src="Docs/screenshots/1.4.0/ps5-details.png" width="240" alt="Astro Bot details with PlayStation Store release evidence" />
-</p>
+Screens captured from the 1.8.0 release build. Game artwork belongs to its publishers. [Verification details and limits](Docs/Release_Verification.md).
 
 ---
 ## 🛠 Tech Stack & Architecture
