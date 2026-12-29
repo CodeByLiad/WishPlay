@@ -19,10 +19,9 @@ fun ExpressiveChip(selected: Boolean, onClick: () -> Unit, modifier: Modifier = 
         label = { Text(if (count == null) label else "$label $count") },
         leadingIcon = if (selected) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else leadingIcon,
         shape = RoundedCornerShape(50),
-        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selected,
-            borderColor = accent.copy(alpha = .35f), selectedBorderColor = accent),
-        colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF14112B),
-            labelColor = Color(0xFFC3BED7), iconColor = accent,
-            selectedContainerColor = androidx.compose.ui.graphics.lerp(Color(0xFF14112B), accent, .25f), selectedLabelColor = accent,
-            selectedLeadingIconColor = accent))
+        border = null,
+        colors = FilterChipDefaults.filterChipColors(containerColor = Color(0xFF17171F),
+            labelColor = Color.White, iconColor = Color.White,
+            selectedContainerColor = accent, selectedLabelColor = WishPlayThemeColors.onAccent,
+            selectedLeadingIconColor = WishPlayThemeColors.onAccent))
 }

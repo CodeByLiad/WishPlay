@@ -118,7 +118,7 @@ fun SearchScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = com.jinatra.wishplay.ui.road.Ground
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -127,7 +127,7 @@ fun SearchScreen(
         ) {
             // Screen Header
             Text(
-                text = "Find games",
+                text = "Add a game",
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
@@ -143,12 +143,12 @@ fun SearchScreen(
                     { IconButton(onClick = { inputState.clearText() }) { Icon(Icons.Default.Close, "Clear search") } }
                 } else null,
                 colors = androidx.compose.material3.TextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFF14112B),
-                    unfocusedContainerColor = Color(0xFF14112B),
+                    focusedContainerColor = Color(0xFF17171F),
+                    unfocusedContainerColor = Color(0xFF17171F),
                     focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                    focusedPlaceholderColor = Color(0xFFC3BED7), unfocusedPlaceholderColor = Color(0xFFC3BED7),
+                    focusedPlaceholderColor = Color(0xFFC3C3CE), unfocusedPlaceholderColor = Color(0xFFC3C3CE),
                     focusedLeadingIconColor = customColors.accent, unfocusedLeadingIconColor = customColors.accent,
-                    focusedTrailingIconColor = Color(0xFFC3BED7), unfocusedTrailingIconColor = Color(0xFFC3BED7),
+                    focusedTrailingIconColor = Color(0xFFC3C3CE), unfocusedTrailingIconColor = Color(0xFFC3C3CE),
                     cursorColor = customColors.accent,
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
@@ -256,7 +256,7 @@ fun SearchScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(16.dp))
-                                            .background(Color(0xFF14112B))
+                                            .background(Color(0xFF17171F))
                                             .clickable { inputState.setTextAndPlaceCursorAtEnd(p); viewModel.onSelectRecent(p) }
                                             .padding(horizontal = 12.dp, vertical = 8.dp)
                                     ) {
@@ -478,7 +478,7 @@ fun RecentSearchChip(
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF14112B))
+            .background(Color(0xFF17171F))
             .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
     ) {
         Row(
@@ -495,7 +495,7 @@ fun RecentSearchChip(
             )
             IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Default.Close, contentDescription = "Remove $query",
-                    tint = Color(0xFFC3BED7), modifier = Modifier.size(18.dp))
+                    tint = Color(0xFFC3C3CE), modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -549,8 +549,7 @@ fun SearchResultRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF14112B))
-            .border(1.dp, (if (releaseLabel == "Out now") com.jinatra.wishplay.ui.theme.SuccessGreenDark else customColors.accent).copy(alpha = .4f), RoundedCornerShape(20.dp))
+            .background(Color(0xFF17171F))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
@@ -558,12 +557,9 @@ fun SearchResultRow(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            GameLogo(
-                title = game.title,
-                hue = gameColor,
-                shapeType = CookieShapeType.fromKey(game.shapeKey),
-                size = 76.dp,
-                imageUrl = game.logoUrl ?: game.coverUrl, fallbackImageUrl = game.coverUrl
+            com.jinatra.wishplay.ui.road.Cover(
+                game.copy(coverUrl = game.coverUrl ?: game.logoUrl),
+                Modifier.width(56.dp).height(76.dp).clip(RoundedCornerShape(12.dp))
             )
 
             Spacer(modifier = Modifier.width(14.dp))
@@ -579,14 +575,11 @@ fun SearchResultRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "$sourceTag · $platformsText\n$releaseLabel",
-                    fontFamily = BodyFontFamily,
-                    fontSize = 13.sp,
-                    color = Color(0xFFC3BED7),
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
+                // Platforms and date on separate lines, so a long platform list never hides the date.
+                listOf("$sourceTag · $platformsText" to 2, releaseLabel to 1).forEach { (line, lines) ->
+                    Text(line, fontFamily = BodyFontFamily, fontSize = 13.sp, color = Color(0xFFC3C3CE),
+                        maxLines = lines, overflow = TextOverflow.Ellipsis)
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -598,7 +591,7 @@ fun SearchResultRow(
                     .clip(RoundedCornerShape(buttonCornerRadius))
                     .background(
                         if (game.inWishlist) customColors.accent
-                        else customColors.accent.copy(alpha = .18f)
+                        else Color(0xFF2B2B36)
                     )
                     .clickable(
                         enabled = !isUpdating,

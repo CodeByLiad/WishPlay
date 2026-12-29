@@ -25,18 +25,14 @@ import com.jinatra.wishplay.alerts.DailyCheckWorkerEntryPoint
 class AppUiRegressionTest {
     @get:Rule val compose = createEmptyComposeRule()
 
-    @Test fun mainTabsAndCustomDatesStayInsideSystemBars() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
+    @Test fun homeSearchAndSettingsStayInsideSystemBars() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         runBlocking {
             UserPreferences(context).setOnboardingDone(true)
             UserPreferences(context).setNotificationsAsked(true)
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            compose.waitUntil(20000) { compose.onAllNodesWithText("My wishlist").fetchSemanticsNodes().isNotEmpty() }
-            screenshot("wishlist")
-            compose.onNodeWithText("Search", useUnmergedTree = false).performClick()
-            compose.onNodeWithText("Find games").assertIsDisplayed()
+            compose.waitUntil(20000) { compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
             var statusTop = 0
             var navigationBottom = 0
             var windowHeight = 0
@@ -46,32 +42,19 @@ class AppUiRegressionTest {
                 navigationBottom = insets.bottom
                 windowHeight = activity.window.decorView.height
             }
-            assertTrue(compose.onNodeWithText("Find games").fetchSemanticsNode().boundsInWindow.top >= statusTop)
-            assertTrue(compose.onNodeWithText("Profile").fetchSemanticsNode().boundsInWindow.bottom <= windowHeight - navigationBottom)
+            assertTrue(compose.onNodeWithContentDescription("Settings").fetchSemanticsNode().boundsInWindow.top >= statusTop)
+            assertTrue(compose.onNodeWithText("Add a game").fetchSemanticsNode().boundsInWindow.bottom <= windowHeight - navigationBottom)
+            screenshot("home")
+            compose.onNodeWithContentDescription("Settings").performClick()
+            compose.onNodeWithText("Your data").performClick()
+            compose.onNodeWithText("Share your wishlist").assertIsDisplayed()
+            compose.onNodeWithText("Wishlist backups").assertExists()
+            screenshot("your-data")
+            compose.onNodeWithText("Back").performClick()
+            compose.onNodeWithText("Back").performClick()
+            compose.onNodeWithText("Add a game").performClick()
+            compose.onNode(hasSetTextAction()).assertIsDisplayed()
             screenshot("search")
-            compose.onNodeWithText("Android", useUnmergedTree = false).performClick()
-            compose.onNode(hasSetTextAction()).performClick().performTextInput("Genshin")
-            compose.onNodeWithText("Genshin", useUnmergedTree = true).assertExists()
-            compose.waitUntil(40000) {
-                compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Artwork loaded"),
-                    useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-            }
-            screenshot("search-keyboard")
-            // Native Back closes the keyboard without leaving the tab.
-            instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-            compose.onNodeWithText("Alerts", useUnmergedTree = false).performClick()
-            compose.onNodeWithText("Nothing scheduled").assertExists()
-            screenshot("alerts")
-            compose.onNodeWithText("Profile", useUnmergedTree = false).performClick()
-            compose.onNodeWithText("Wishlist backups").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Export").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Import").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Keep your list safe").assertExists()
-            screenshot("profile")
-            compose.onNodeWithText("Wishlist", useUnmergedTree = false).performClick()
-            compose.onNodeWithText("Add a custom game").performClick()
-            compose.onNodeWithText("Different release dates per platform").assertExists()
-            screenshot("custom")
         }
     }
 
@@ -91,7 +74,9 @@ class AppUiRegressionTest {
         try {
             ActivityScenario.launch<MainActivity>(intent).use {
                 compose.waitUntil(20000) { compose.onAllNodesWithText("Platforms to track").fetchSemanticsNodes().isNotEmpty() }
-                compose.onAllNodesWithText("PC").onLast().performScrollTo().performClick()
+                // The chips sit in their own sideways row, so scroll the page to what follows them first.
+                compose.onNodeWithText("Your notes").performScrollTo()
+                compose.onAllNodesWithText("PC").onLast().performClick()
                 compose.waitUntil(5000) { runBlocking { repository.observeGameById(game.id).first()?.trackedPlatforms == setOf("PC") &&
                     alertDao.getPendingAlertsForGame(game.id).size == 2 } }
                 compose.onAllNodesWithText("PS5").onLast().performClick()
@@ -101,7 +86,7 @@ class AppUiRegressionTest {
             }
             ActivityScenario.launch<MainActivity>(intent).use {
                 compose.waitUntil(20000) { compose.onAllNodesWithText("Platforms to track").fetchSemanticsNodes().isNotEmpty() }
-                compose.onAllNodesWithText("PS5").onLast().performScrollTo().assertIsSelected()
+                compose.onAllNodesWithText("PS5").onLast().assertIsSelected()
             }
         } finally { runBlocking { repository.removeGameFromWishlist(game.id) } }
     }

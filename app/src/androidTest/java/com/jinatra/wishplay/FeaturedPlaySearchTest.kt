@@ -84,8 +84,8 @@ class FeaturedPlaySearchTest {
         }
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
-                compose.waitUntil(15000) { compose.onAllNodesWithText("Search").fetchSemanticsNodes().isNotEmpty() }
-                compose.onNodeWithText("Search").performClick()
+                compose.waitUntil(15000) { compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("Add a game").performClick()
                 compose.onNodeWithText("Android").performClick()
                 compose.onNode(hasSetTextAction()).performTextInput("off-road league online")
                 compose.waitUntil(15000) { compose.onAllNodesWithText("Offroad League Online").fetchSemanticsNodes().isNotEmpty() }

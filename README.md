@@ -14,7 +14,7 @@ WishPlay is an offline-first native Android game wishlist and release tracking a
 
 ## Download
 
-[Download WishPlay 1.4.0 for Android](https://github.com/CodeByLiad/WishPlay/releases/download/v1.4.0/WishPlay-1.4.0-Jinatra.apk) · [Release notes and checksum](https://github.com/CodeByLiad/WishPlay/releases/tag/v1.4.0)
+[Download WishPlay 1.6.0 for Android](https://github.com/CodeByLiad/WishPlay/releases/download/v1.6.0/WishPlay-1.6.0-Jinatra.apk) · [Release notes and checksum](https://github.com/CodeByLiad/WishPlay/releases/tag/v1.6.0)
 
 Requires Android 8.0 or later. Every feature is free. Optional bKash donations: **01978900129**.
 
@@ -107,7 +107,7 @@ cd WishPlay
 The compiled release APK will be generated at:
 `app/build/outputs/apk/release/app-release.apk`
 
-Version 1.4.0 uses the Android application ID `com.jinatra.wishplay` and the Jinatra signing certificate in `keystore/wishplay-jinatra-release.jks`. Configure signing credentials in the untracked `local.properties`; keep the original keystore for earlier releases. Version 1.4.0 updates earlier Jinatra releases in place. Older builds with a different application ID install separately and do not share local data. Firebase is registered for this package and its signing certificates; `node scripts/register-android-app.cjs --apply` refreshes that registration using the existing local service account. Android instrumented checks `BroadDiscoveryLiveTest` and `CatalogPaginationTest` exercise the actual production adapters, multiple titles, reopened details, and later result pages. They require a connected, fully booted test emulator with network access. The older `scripts/verify-catalog.cjs` is a separate RAWG/store probe and does not cover the expanded app search.
+Version 1.6.0 and later use the Android application ID `com.jinatra.wishplay` and a Jinatra signing key (new in 1.6.0, so older installs must be uninstalled first) in `keystore/wishplay-jinatra-release.jks`. Configure signing credentials in the untracked `local.properties`; keep the original keystore for earlier releases. Version 1.4.0 updates earlier Jinatra releases in place. Older builds with a different application ID install separately and do not share local data. Firebase is registered for this package and its signing certificates; `node scripts/register-android-app.cjs --apply` refreshes that registration using the existing local service account. Android instrumented checks `BroadDiscoveryLiveTest` and `CatalogPaginationTest` exercise the actual production adapters, multiple titles, reopened details, and later result pages. They require a connected, fully booted test emulator with network access. The older `scripts/verify-catalog.cjs` is a separate RAWG/store probe and does not cover the expanded app search.
 
 ---
 

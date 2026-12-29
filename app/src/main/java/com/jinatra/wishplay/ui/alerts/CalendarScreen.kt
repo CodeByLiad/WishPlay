@@ -72,6 +72,12 @@ fun CalendarScreen(
     val currentYearMonth = YearMonth.parse(monthValue)
     var selectedDay by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
     val scrollState = rememberScrollState()
+    var jumping by remember { mutableStateOf(false) }
+    if (jumping) MonthSheet(currentYearMonth, wishlistGames, { jumping = false }) {
+        monthValue = it.toString()
+        selectedDay = null
+        jumping = false
+    }
 
     val daysInMonth = currentYearMonth.lengthOfMonth()
     val firstDayOfWeek = (currentYearMonth.atDay(1).dayOfWeek.value - 1) // 0 for Monday
@@ -135,11 +141,11 @@ fun CalendarScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = com.jinatra.wishplay.ui.road.Ground
                 )
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = com.jinatra.wishplay.ui.road.Ground
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -169,11 +175,9 @@ fun CalendarScreen(
                     )
                 }
 
-                Text(
-                    text = currentYearMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                com.jinatra.wishplay.ui.road.Pill(
+                    currentYearMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)) + "  \u25BE",
+                    { jumping = true }, filled = false
                 )
 
                 IconButton(
@@ -241,12 +245,12 @@ fun CalendarScreen(
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(
                                             when {
-                                                isSelected -> androidx.compose.ui.graphics.lerp(Color(0xFF14112B), WishPlayThemeColors.accent, .3f)
-                                                hasReleases -> Color(0xFF14112B)
+                                                isSelected -> androidx.compose.ui.graphics.lerp(Color(0xFF17171F), WishPlayThemeColors.accent, .3f)
+                                                hasReleases -> Color(0xFF17171F)
                                                 else -> Color.Transparent
                                             }
                                         )
-                                        .then(if (hasReleases || isSelected) Modifier.border(1.dp, WishPlayThemeColors.accent.copy(alpha = if (isSelected) 1f else .4f), RoundedCornerShape(12.dp)) else Modifier)
+                                        .then(if (isSelected) Modifier.border(2.dp, WishPlayThemeColors.accent, RoundedCornerShape(12.dp)) else Modifier)
                                         .semantics {
                                             contentDescription = "${currentYearMonth.atDay(dayNum)}: ${monthReleases[dayNum]?.size ?: 0} releases"
                                             selected = isSelected
@@ -375,9 +379,8 @@ fun CalendarScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xFF14112B))
-                        .border(1.dp, WishPlayThemeColors.accent.copy(alpha = .4f), RoundedCornerShape(24.dp))
-                        .padding(vertical = 4.dp),
+                        .background(Color(0xFF17171F))
+                                                .padding(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
                     displayList.forEachIndexed { index, (day, game, plats) ->
@@ -390,7 +393,7 @@ fun CalendarScreen(
 
                         GroupedItemContainer(
                             position = position,
-                            backgroundColor = Color(0xFF14112B),
+                            backgroundColor = Color(0xFF17171F),
                             onClick = { onNavigateToDetails(game.id) }
                         ) {
                             Row(
@@ -403,7 +406,7 @@ fun CalendarScreen(
                                     modifier = Modifier
                                         .size(width = 46.dp, height = 48.dp)
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(androidx.compose.ui.graphics.lerp(Color(0xFF14112B), WishPlayThemeColors.accent, .22f)),
+                                        .background(androidx.compose.ui.graphics.lerp(Color(0xFF17171F), WishPlayThemeColors.accent, .22f)),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
@@ -433,10 +436,49 @@ fun CalendarScreen(
                                     Text(
                                         text = "$platStr$movedStr",
                                         fontSize = 12.sp,
-                                        color = Color(0xFFC3BED7)
+                                        color = Color(0xFFC3C3CE)
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun MonthSheet(current: YearMonth, games: List<Game>, onDismiss: () -> Unit, onPick: (YearMonth) -> Unit) {
+    var year by remember { mutableStateOf(current.year) }
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = com.jinatra.wishplay.ui.road.Raised
+    ) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Jump to a month", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ year-- }) { Icon(Icons.Default.ChevronLeft, "Previous year", tint = Color.White) }
+                Text("$year", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                IconButton({ year++ }) { Icon(Icons.Default.ChevronRight, "Next year", tint = Color.White) }
+            }
+            (1..12).chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { month ->
+                        val target = YearMonth.of(year, month)
+                        val releases = games.count { game -> game.reminderPlatforms.values.any { it?.startsWith(target.toString()) == true } }
+                        val picked = target == current
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                .background(if (picked) Color.White else com.jinatra.wishplay.ui.road.Ground)
+                                .clickable { onPick(target) }.padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            val ink = if (picked) Color(0xFF08080A) else Color.White
+                            Text(target.month.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US), color = ink, fontWeight = FontWeight.Bold)
+                            Text(if (releases == 0) "\u00B7" else "$releases out", color = ink, fontSize = 12.sp)
                         }
                     }
                 }

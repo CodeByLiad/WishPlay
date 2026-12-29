@@ -96,6 +96,16 @@ class SearchRepository @Inject constructor(
         return wishlistRepository.addGameToWishlist(game.id)
     }
 
+    /** Search results often carry no date. Fetch it afterwards so the game takes its place on the road. */
+    suspend fun fillDates(game: Game) {
+        if (game.isCustom || game.platforms.values.any { it != null }) return
+        val details = apiService.getGameDetails(game.id, game.title)?.toDomainModel() ?: return
+        if (details.platforms.values.all { it == null }) return
+        wishlistRepository.saveGame(details.copy(id = game.id))
+        // Saving the tracked platforms again schedules reminders for the new dates.
+        wishlistRepository.setTrackedPlatforms(game.id, null)
+    }
+
     suspend fun cacheSummary(game: Game) {
         if (wishlistDao.getGameById(game.id) == null) wishlistRepository.saveGame(game)
     }

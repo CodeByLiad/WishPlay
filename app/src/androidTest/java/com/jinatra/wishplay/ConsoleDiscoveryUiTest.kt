@@ -21,14 +21,14 @@ class ConsoleDiscoveryUiTest {
             }
         }
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitUntil(20000) { compose.onAllNodesWithText("Search").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Search").performClick()
+            compose.waitUntil(20000) { compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Add a game").performClick()
             compose.onNodeWithText("PS5").performScrollTo().performClick()
             compose.onNode(hasSetTextAction()).performTextInput("Astro Bot")
             compose.waitUntil(20000) { compose.onAllNodesWithText("ASTRO BOT").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("ASTRO BOT").performClick()
             compose.waitUntil(20000) { compose.onAllNodesWithText("2024-09-06", substring = true).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithContentDescription("Back").performClick()
+            compose.onNodeWithText("Back").performClick()
             compose.onNodeWithText("Switch 2").performScrollTo().performClick()
             compose.onNode(hasSetTextAction()).performTextReplacement("Mario Kart World")
             compose.waitUntil(20000) { compose.onAllNodesWithText("Mario Kart World", useUnmergedTree = false).fetchSemanticsNodes().size > 1 }

@@ -1,0 +1,23 @@
+# WishPlay 1.6.0 — the road ahead
+
+## Read this before updating from 1.5.0 or older
+
+This release is signed with a **new key**, so Android cannot install it over an older version.
+
+1. In the old app, open Profile and export a wishlist backup (or sync, if you are signed in).
+2. Uninstall the old app.
+3. Install 1.6.0, then import the backup from Settings, Your data.
+
+Uninstalling without a backup deletes a guest's list.
+
+## What changed
+
+- New home: your games on a road by release date, with a countdown for the next one.
+- My games: play status, times beaten, hours, rating, notes and where you own each game. Synced with your account.
+- Prices from Steam and other shops, deals, and a "did you buy it?" question when you come back.
+- Free games: current giveaways, with an optional daily alert.
+- Add-a-game, game page and calendar restyled, with jump to a month. Grouped Settings and new onboarding.
+- A new app icon. Unbounded and Onest fonts. The app is now dark only; accent colours were removed.
+- A game no longer loses platforms after its page is opened.
+
+Package com.jinatra.wishplay, version code **10**.

@@ -9,3 +9,13 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         db.execSQL("ALTER TABLE wishlist ADD COLUMN trackedPlatformsJson TEXT DEFAULT NULL")
     }
 }
+
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `library` (`gameId` TEXT NOT NULL, `status` TEXT NOT NULL, " +
+                "`timesBeaten` INTEGER NOT NULL, `hoursPlayed` INTEGER NOT NULL, `rating` INTEGER NOT NULL, " +
+                "`notes` TEXT NOT NULL, `ownedJson` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`gameId`))"
+        )
+    }
+}

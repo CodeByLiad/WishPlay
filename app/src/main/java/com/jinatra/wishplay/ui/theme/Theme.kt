@@ -100,6 +100,24 @@ fun wishPlayColorScheme(dark: Boolean, accent: AccentColor): androidx.compose.ma
         inverseSurface = ink, inverseOnSurface = ground, inversePrimary = if (dark) accent.onColor else accent.color)
 }
 
+/** The road design: black pages, charcoal sheets and white actions. Game art supplies the colour. */
+private val RoadColorScheme = darkColorScheme(
+    primary = Color.White, onPrimary = Color(0xFF08080A),
+    primaryContainer = Color.White, onPrimaryContainer = Color(0xFF08080A),
+    secondary = Color.White, onSecondary = Color(0xFF08080A),
+    secondaryContainer = Color(0xFF2B2B36), onSecondaryContainer = Color.White,
+    tertiary = Color.White, onTertiary = Color(0xFF08080A),
+    tertiaryContainer = Color(0xFF23232D), onTertiaryContainer = Color.White,
+    background = Color(0xFF0B0B0F), onBackground = Color.White,
+    surface = Color(0xFF0B0B0F), onSurface = Color.White,
+    surfaceVariant = Color(0xFF17171F), onSurfaceVariant = Color(0xFFC3C3CE),
+    surfaceContainerLowest = Color(0xFF08080A), surfaceContainerLow = Color(0xFF131319),
+    surfaceContainer = Color(0xFF17171F), surfaceContainerHigh = Color(0xFF202028),
+    surfaceContainerHighest = Color(0xFF2B2B36),
+    outline = Color(0xFF8C8C99), outlineVariant = Color(0xFF34343F),
+    error = ErrorDark, errorContainer = ErrorContainerDark, onErrorContainer = OnErrorContainerDark
+)
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WishPlayTheme(
@@ -107,7 +125,7 @@ fun WishPlayTheme(
     accentColor: AccentColor = AccentColor.GOLD,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = wishPlayColorScheme(darkTheme, accentColor)
+    val colorScheme = if (darkTheme) RoadColorScheme else wishPlayColorScheme(false, accentColor)
 
     val customColors = WishPlayCustomColors(
         pageBackground = colorScheme.background,
@@ -117,8 +135,8 @@ fun WishPlayTheme(
         outlineVariant = colorScheme.outlineVariant,
         success = if (darkTheme) SuccessGreenDark else SuccessGreenLight,
         successContainer = if (darkTheme) SuccessGreenContainerDark else SuccessGreenContainerLight,
-        accent = accentColor.color,
-        onAccent = accentColor.onColor,
+        accent = if (darkTheme) colorScheme.primary else accentColor.color,
+        onAccent = if (darkTheme) colorScheme.onPrimary else accentColor.onColor,
         track = colorScheme.surfaceContainerHighest,
         scrim = if (darkTheme) ScrimDark else ScrimLight,
         error = if (darkTheme) ErrorDark else ErrorLight,

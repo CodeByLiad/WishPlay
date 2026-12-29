@@ -32,6 +32,21 @@ enum class ReleaseStatus {
     TBA
 }
 
+enum class PlayStatus(val label: String) {
+    WISHLIST("Wishlist"),
+    BACKLOG("Backlog"),
+    PLAYING("Playing"),
+    PLAYED("Played"),
+    ON_HOLD("On hold"),
+    DROPPED("Dropped")
+}
+
+/** Places a copy of a game can live. */
+val GAME_STORES = listOf(
+    "Steam", "Epic Games", "GOG", "itch.io", "PlayStation", "Xbox", "Nintendo",
+    "Google Play", "App Store", "Disc or cartridge"
+)
+
 enum class SortOption(val id: String, val title: String, val subtitle: String) {
     NEAREST_RELEASE("date", "Nearest release", "Out now goes last"),
     RECENTLY_ADDED("added", "Recently added", "Newest on your list first"),
@@ -97,6 +112,13 @@ data class Game(
     val priceAlertEnabled: Boolean = false,
     val orderIndex: Int = 0,
     val trackedPlatforms: Set<String>? = null,
+    // What the player did with the game:
+    val playStatus: PlayStatus = PlayStatus.WISHLIST,
+    val timesBeaten: Int = 0,
+    val hoursPlayed: Int = 0,
+    val rating: Int = 0,
+    val playNotes: String = "",
+    val ownedOn: Set<String> = emptySet(),
     val releaseEvidence: Map<String, List<ReleaseEvidence>> = emptyMap()
 ) {
     val reminderPlatforms: Map<String, String?>

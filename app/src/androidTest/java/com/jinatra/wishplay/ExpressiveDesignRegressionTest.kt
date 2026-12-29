@@ -1,10 +1,8 @@
 package com.jinatra.wishplay
 
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jinatra.wishplay.data.local.prefs.UserPreferences
@@ -29,24 +27,6 @@ class ExpressiveDesignRegressionTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
 
-    @Test fun everyPaletteHasReadableTextAndDistinctSwitchThumb() {
-        for (dark in listOf(false, true)) {
-            val backgrounds = mutableSetOf<Int>()
-            val primaryColors = mutableSetOf<Int>()
-            for (accent in AccentColor.entries) {
-                val c = wishPlayColorScheme(dark, accent)
-                backgrounds += c.background.toArgb(); primaryColors += c.primary.toArgb()
-                for ((foreground, background) in listOf(c.onSurface to c.surface, c.onSurfaceVariant to c.surfaceContainer,
-                    c.onPrimary to c.primary, c.onPrimaryContainer to c.primaryContainer,
-                    c.onSecondaryContainer to c.secondaryContainer)) {
-                    assertTrue("Unreadable $accent dark=$dark", ColorUtils.calculateContrast(foreground.toArgb(), background.toArgb()) >= 4.5)
-                }
-                assertTrue("Invisible switch thumb $accent", ColorUtils.calculateContrast(c.onPrimary.toArgb(), c.primary.toArgb()) >= 4.5)
-            }
-            assertEquals(4, backgrounds.size); assertEquals(4, primaryColors.size)
-        }
-    }
-
     @Test fun steamRequirementsHandleMarkupAndMissingValuesHonestly() {
         val parser = StoreCatalog(OkHttpClient())
         val (level, storage) = parser.parseRequirements("<strong>Minimum:</strong><ul><li><strong>OS *:</strong> Windows 10 &amp; 11</li><li><strong>Processor:</strong> Intel Core i5<br>or AMD Ryzen 5</li><li><strong>Memory:</strong> 8 GB RAM</li><li><strong>Graphics:</strong> NVIDIA GTX 1060</li><li><strong>Storage:</strong> 25 GB available space</li></ul>")
@@ -68,62 +48,29 @@ class ExpressiveDesignRegressionTest {
         assertTrue(requireNotNull(game.storageSizes["PC"]).contains("GB"))
     }
 
-    @Test fun settingsApplyAndPersistAllPalettesAndLibraryUsesRealArtwork() {
-        val prefs = UserPreferences(context)
+    @Test fun gamePageShowsRealMinimumAndRecommendedRequirements() {
         val entry = EntryPointAccessors.fromApplication(context.applicationContext, BootReceiverEntryPoint::class.java)
         val repository = WishlistRepository(entry.wishlistDao(), entry.alertScheduler(), entry.userPreferences())
-        val api = WishPlayApiServiceImpl(OkHttpClient())
-        val added = mutableListOf<String>()
+        val id = "steam_755500"
+        val previous = runBlocking { repository.observeGameById(id).first()?.inWishlist == true }
         runBlocking {
-            prefs.setOnboardingDone(true); prefs.setNotificationsAsked(true); prefs.setPreferredPlatforms(emptySet())
-            for (id in listOf("steam_755500", "steam_1245620", "steam_1086940")) {
-                val previous = repository.observeGameById(id).first()?.inWishlist == true
-                val game = requireNotNull(api.getGameDetails(id)).toDomainModel()
-                repository.saveGame(game)
-                if (!previous) { repository.addGameToWishlist(id).getOrThrow(); added += id }
-            }
+            val prefs = UserPreferences(context)
+            prefs.setOnboardingDone(true); prefs.setNotificationsAsked(true)
+            repository.saveGame(requireNotNull(WishPlayApiServiceImpl(OkHttpClient()).getGameDetails(id)).toDomainModel())
         }
         try {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                compose.waitUntil(20000) { compose.onAllNodesWithText("My wishlist").fetchSemanticsNodes().isNotEmpty() }
-                compose.onNodeWithText("Profile").performClick()
-                compose.onNodeWithText("Settings").assertIsDisplayed()
-                for (dark in listOf(false, true)) {
-                    compose.onNodeWithText(if (dark) "Dark" else "Light").performScrollTo().performClick()
-                    for (accent in AccentColor.entries) {
-                        compose.onNodeWithContentDescription("${accent.label} accent").performScrollTo().performClick()
-                        compose.waitUntil(5000) { runBlocking { prefs.accentColor.first() == accent.name.lowercase() } }
-                        compose.waitForIdle()
-                        val expected = wishPlayColorScheme(dark, accent).surface.toArgb()
-                        val title = compose.onNodeWithText("Settings").fetchSemanticsNode().boundsInWindow
-                        val screenshot = instrumentation.uiAutomation.takeScreenshot()
-                        val actual = screenshot.getPixel(3, title.center.y.toInt().coerceAtLeast(1))
-                        assertEquals("Palette did not reach the screen: $accent dark=$dark", expected, actual)
-                        if (accent == AccentColor.TEAL || accent == AccentColor.VIOLET) screenshot("settings-${accent.name.lowercase()}-${if (dark) "dark" else "light"}")
-                    }
-                }
-                runBlocking { prefs.setAccentColor("teal"); prefs.setThemeMode("light") }
-                scenario.recreate()
-                compose.onNodeWithText("Wishlist").performClick()
-                compose.waitUntil(10000) { compose.onAllNodesWithText("ONE PIECE World Seeker", substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty() }
-                screenshot("library-teal-light")
-                compose.onNodeWithText("ONE PIECE World Seeker", substring = true, ignoreCase = true).performScrollTo().performClick()
-                compose.onNodeWithText("System requirements").performScrollTo()
+            val intent = android.content.Intent(context, MainActivity::class.java).putExtra("extra_game_id", id)
+            ActivityScenario.launch<MainActivity>(intent).use {
+                compose.waitUntil(20000) { compose.onAllNodesWithText("System requirements").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithText("Minimum").performScrollTo().performClick()
                 compose.onNodeWithText("Windows 7 64-bit SP1").assertExists()
                 compose.onNodeWithText("25 GB available space").performScrollTo()
                 screenshot("requirements-minimum")
                 compose.onNodeWithText("Recommended").performScrollTo().performClick()
                 compose.onNodeWithText("Windows 10").assertExists()
-                compose.onNodeWithText("25 GB available space").performScrollTo()
                 screenshot("requirements-recommended")
-                compose.onNodeWithContentDescription("Back").performScrollTo().performClick()
-                compose.waitUntil(10000) { compose.onAllNodesWithText("Alerts").fetchSemanticsNodes().isNotEmpty() }
-                compose.onNodeWithText("Alerts").performClick()
-                compose.onNodeWithText("Delivery").performScrollTo()
-                screenshot("alerts-switches")
             }
-        } finally { runBlocking { added.forEach { repository.removeGameFromWishlist(it) } } }
+        } finally { if (!previous) runBlocking { repository.removeGameFromWishlist(id) } }
     }
 
     private fun screenshot(name: String) {

@@ -1,5 +1,11 @@
 package com.jinatra.wishplay.ui.profile
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.jinatra.wishplay.ui.library.Choice
+import com.jinatra.wishplay.ui.road.*
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -92,703 +98,155 @@ import com.jinatra.wishplay.ui.theme.WishPlayThemeColors
 @Composable
 fun ProfileScreen(
     viewModel: ProfileViewModel,
-    modifier: Modifier = Modifier
+    alerts: com.jinatra.wishplay.ui.alerts.AlertsViewModel,
+    settings: com.jinatra.wishplay.ui.settings.SettingsViewModel,
+    onBack: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val alertState by alerts.uiState.collectAsState()
+    val platforms by settings.platforms.collectAsState()
+    val alertFree by settings.alertFree.collectAsState()
     val context = LocalContext.current
-    val customColors = WishPlayThemeColors
     val snackbarHostState = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
+    var page by rememberSaveable { mutableStateOf("") }
 
-    // Refresh notification status on resume
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshNotificationStatus()
+                alerts.refreshNotificationStatus()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-
-    // Permission launcher for POST_NOTIFICATIONS
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) {
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         viewModel.refreshNotificationStatus()
+        alerts.refreshNotificationStatus()
     }
-
-    // Snackbar triggers
     LaunchedEffect(uiState.snackMessage) {
-        uiState.snackMessage?.let { msg ->
-            snackbarHostState.showSnackbar(msg)
+        uiState.snackMessage?.let {
+            snackbarHostState.showSnackbar(it)
             viewModel.dismissSnack()
         }
     }
+    BackHandler(enabled = page.isNotEmpty()) { page = "" }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 112.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
-        ) {
-            Text("Settings", style = MaterialTheme.typography.headlineLarge)
-            // Header / Tabhead
-            ProfileHeader(
-                name = uiState.user.name,
-                email = uiState.user.email,
-                initials = uiState.user.initials,
-                isGuest = uiState.user.isGuest,
-            )
-
-
-            // Look and Feel Section
-            LookAndFeelSection(
-                selectedTheme = uiState.themeMode,
-                onSelectTheme = { viewModel.setTheme(it) },
-                selectedAccent = uiState.accentColor,
-                onSelectAccent = viewModel::setAccent
-            )
-
-            WishlistBackupSection(viewModel)
-
-            // Guest Banner (if guest)
-            if (uiState.user.isGuest) {
-                GuestBanner(
-                    onSignInClick = { viewModel.openSignInSheet() }
-                )
-            }
-
-
-            // Home Screen Widget Section
-            WidgetPreviewSection(
-                nextDropGame = uiState.nextDropGame,
-            )
-
-            // Alerts and Sharing Section
-            AlertsAndSharingSection(
-                notificationsAllowed = uiState.isNotificationsAllowed,
-                onNotificationsClick = {
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU && !uiState.isNotificationsAllowed) {
-                        viewModel.openPrimingSheet()
-                    } else {
-                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    Box(Modifier.fillMaxSize()) {
+        when (page) {
+            "notifications" -> RoadPage("Notifications", { page = "" }) {
+                if (!uiState.isNotificationsAllowed) item {
+                    CardBox {
+                        LineRow("Notifications are off", note = "Tap to allow them", onClick = {
+                            if (android.os.Build.VERSION.SDK_INT >= 33) viewModel.openPrimingSheet()
+                            else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                        })
+                    }
+                }
+                item {
+                    CardBox {
+                        SwitchRow("A game comes out", alertState.alertRelease, alerts::onToggleRelease)
+                        SwitchRow("A release date moves", alertState.alertChanges, alerts::onToggleChanges)
+                        SwitchRow("A price drops", alertState.alertPrice, alerts::onTogglePrice)
+                        SwitchRow("A game is free to claim", alertFree, settings::setAlertFree, note = "Checked once a day")
+                        SwitchRow("Remind me before release", alertState.alertCountdown, alerts::onToggleCountdown)
+                    }
+                }
+                if (alertState.alertCountdown) item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("1 day", "3 days", "1 week").forEach { lead ->
+                            Choice(lead, alertState.alertLead == lead) { alerts.onSelectLead(lead) }
                         }
-                        context.startActivity(intent)
                     }
-                },
-                onBackgroundWorkClick = { viewModel.openBatterySheet() },
-                onShareListClick = {
-                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "My WishPlay Wishlist")
-                        putExtra(Intent.EXTRA_TEXT, "My WishPlay wishlist\n\n" + uiState.wishlistGames.joinToString("\n") { it.title })
-                    }
-                    context.startActivity(Intent.createChooser(shareIntent, "Share your wishlist"))
                 }
-            )
-
-            // Account Section
-            AccountSection(
-                isGuest = uiState.user.isGuest,
-                syncState = uiState.syncState,
-                lastSyncedTime = uiState.lastSyncedTime,
-                onSyncClick = { viewModel.triggerSync() },
-                onCheckUpdateClick = { viewModel.checkForUpdates(isManual = true) },
-                onPrivacyClick = { viewModel.openPrivacySheet() },
-                onSignOutClick = { viewModel.signOut() }
-            )
-
-            // Danger Zone Section (if signed in)
-            if (!uiState.user.isGuest) {
-                DangerZoneSection(
-                    onDeleteAccountClick = { viewModel.openDeleteSheet() }
-                )
-            }
-
-            DonationSection()
-            Spacer(modifier = Modifier.height(32.dp))
-        }
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 96.dp)
-        )
-    }
-
-    // Modal Bottom Sheets
-    if (uiState.isDeleteSheetOpen) {
-        DeleteAccountSheet(
-            onDismiss = { viewModel.closeDeleteSheet() },
-            onConfirmDelete = { viewModel.deleteAccount() }
-        )
-    }
-
-    if (uiState.isSignInSheetOpen) {
-        val activityContext = LocalContext.current
-        GoogleSignInSheet(
-            onDismiss = { viewModel.closeSignInSheet() },
-            onSignIn = { viewModel.signInWithGoogle(activityContext) }
-        )
-    }
-
-
-
-    if (uiState.isPrivacySheetOpen) {
-        PrivacyPolicySheet(
-            onDismiss = { viewModel.closePrivacySheet() }
-        )
-    }
-
-    if (uiState.isBatterySheetOpen) {
-        BackgroundWorkSheet(
-            onDismiss = { viewModel.closeBatterySheet() }
-        )
-    }
-
-    if (uiState.isPrimingSheetOpen) {
-        NotificationPrimingSheet(
-            onDismiss = { viewModel.closePrimingSheet() },
-            onAllowClicked = {
-                viewModel.closePrimingSheet()
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                    permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                item {
+                    CardBox { LineRow("Alerts arriving late?", note = "Stop your phone limiting WishPlay", onClick = viewModel::openBatterySheet) }
                 }
             }
-        )
-    }
-
-
-
-    if (uiState.isUpdateSheetOpen && uiState.updateManifest != null) {
-        UpdateSheet(
-            manifest = uiState.updateManifest!!,
-            isForced = uiState.isUpdateForced,
-            status = uiState.updateStatus,
-            onDismiss = { viewModel.closeUpdateSheet() },
-            onDownloadAndInstall = { viewModel.downloadAndInstallUpdate() }
-        )
-    }
-}
-
-@Composable
-private fun ProfileHeader(
-    name: String,
-    email: String,
-    initials: String,
-    isGuest: Boolean,
-) {
-    val customColors = WishPlayThemeColors
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Avatar cookie wrapper
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(CookieShape(CookieShapeType.C12))
-                .background(MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            if (isGuest) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(36.dp)
-                )
-            } else {
-                Text(
-                    text = initials,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 26.sp,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                )
-            }
-        }
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 22.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Text(
-                text = email,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-
-        }
-    }
-}
-
-@Composable
-private fun GuestBanner(
-    onSignInClick: () -> Unit
-) {
-    val customColors = WishPlayThemeColors
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(customColors.surfaceContainer)
-            .padding(18.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = "Keep your list safe",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Text(
-                text = "Sign in to back up your wishlist and sync it to any phone.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.onSurface)
-                    .clickable { onSignInClick() }
-                    .padding(vertical = 12.dp, horizontal = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(Color.White),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "G",
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF4285F4),
-                            fontSize = 13.sp
-                        )
-                    }
-                    Text(
-                        text = "Sign in with Google",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.surface
-                        )
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun LookAndFeelSection(selectedTheme: String, onSelectTheme: (String) -> Unit,
-    selectedAccent: String, onSelectAccent: (String) -> Unit) {
-    androidx.compose.material3.Card(shape = RoundedCornerShape(28.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Look and feel", style = MaterialTheme.typography.titleLarge)
-            Text("Make WishPlay yours", style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val modes = listOf("light" to "Light", "dark" to "Dark", "system" to "System")
-            androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                modes.forEachIndexed { index, (key, label) ->
-                    SegmentedButton(selected = selectedTheme == key,
-                        onClick = { onSelectTheme(key) },
-                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, modes.size), colors = com.jinatra.wishplay.ui.components.neonSegmentedColors()) { Text(label) }
-                }
-            }
-            Text("Accent color", style = MaterialTheme.typography.labelLarge)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                com.jinatra.wishplay.ui.theme.AccentColor.entries.forEach { accent ->
-                    val key = accent.name.lowercase()
-                    val selected = selectedAccent.equals(key, true)
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
-                        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
-                        .semantics { contentDescription = "${accent.label} accent"; this.selected = selected }
-                        .clickable { onSelectAccent(key) }.padding(vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.size(36.dp).clip(if (selected) CookieShape(CookieShapeType.C12) else CircleShape)
-                            .background(accent.color), contentAlignment = Alignment.Center) {
-                            if (selected) Icon(Icons.Default.Check, null, tint = accent.onColor, modifier = Modifier.size(20.dp))
+            "games" -> RoadPage("Games and stores", { page = "" }) {
+                item { Text("Consoles you play", color = Color.White, style = MaterialTheme.typography.headlineMedium) }
+                item {
+                    CardBox {
+                        com.jinatra.wishplay.domain.model.Platform.entries.forEach { platform ->
+                            SwitchRow(platform.displayName, platform.shortName in platforms, { settings.setPlatform(platform.shortName, it) })
                         }
-                        Text(accent.label, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                item { Text("To record which store you own a game on, open the game and choose Own it on.", color = Muted) }
+            }
+            "data" -> RoadPage("Your data", { page = "" }) {
+                item { WishlistBackupSection(viewModel) }
+                item {
+                    CardBox {
+                        LineRow("Share your wishlist", note = "Sends the game titles as text", onClick = {
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(Intent.EXTRA_SUBJECT, "My WishPlay wishlist")
+                                .putExtra(Intent.EXTRA_TEXT, "My WishPlay wishlist\n\n" + uiState.wishlistGames.joinToString("\n") { it.title })
+                            context.startActivity(Intent.createChooser(send, "Share your wishlist"))
+                        })
+                        LineRow("Privacy", note = "What we store and what we never collect", onClick = viewModel::openPrivacySheet)
+                        if (!uiState.user.isGuest) LineRow("Delete account", note = "Cannot be undone", onClick = viewModel::openDeleteSheet)
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun WidgetPreviewSection(nextDropGame: Game?) {
-    val context = LocalContext.current
-    androidx.compose.material3.Card(shape = RoundedCornerShape(24.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        ProfileListItem(icon = Icons.Default.PhoneAndroid, title = "Home screen widget",
-            subtitle = nextDropGame?.let { "Next up: ${it.title}" } ?: "Keep your next release on your home screen",
-            onClick = {
-                val manager = android.appwidget.AppWidgetManager.getInstance(context)
-                if (manager.isRequestPinAppWidgetSupported) manager.requestPinAppWidget(
-                    android.content.ComponentName(context, com.jinatra.wishplay.widget.NextDropWidgetReceiver::class.java), null, null)
-                else android.widget.Toast.makeText(context, "Touch and hold your home screen, then choose Widgets and WishPlay.", android.widget.Toast.LENGTH_LONG).show()
-            })
-    }
-}
-
-@Composable
-private fun AlertsAndSharingSection(
-    notificationsAllowed: Boolean,
-    onNotificationsClick: () -> Unit,
-    onBackgroundWorkClick: () -> Unit,
-    onShareListClick: () -> Unit
-) {
-    val customColors = WishPlayThemeColors
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "Alerts and sharing",
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(customColors.surfaceContainer)
-        ) {
-            ProfileListItem(
-                icon = if (notificationsAllowed) Icons.Default.Notifications else Icons.Default.NotificationsOff,
-                iconTint = if (notificationsAllowed) customColors.success else customColors.error,
-                iconBg = if (notificationsAllowed) customColors.successContainer else customColors.errorContainer,
-                title = "Notifications",
-                subtitle = if (notificationsAllowed) "Allowed for all four channels" else "Blocked in Android settings",
-                onClick = onNotificationsClick
-            )
-
-            ProfileDivider()
-
-            ProfileListItem(
-                icon = Icons.Default.BatteryChargingFull,
-                title = "Background work",
-                subtitle = "Keep the daily check running",
-                onClick = onBackgroundWorkClick
-            )
-
-            ProfileDivider()
-
-            ProfileListItem(
-                icon = Icons.Default.Share,
-                title = "Share your wishlist",
-                subtitle = "A read-only link. Nobody can change your list.",
-                onClick = onShareListClick
-            )
-        }
-    }
-}
-
-@Composable
-private fun AccountSection(
-    isGuest: Boolean,
-    syncState: SyncState,
-    lastSyncedTime: Long,
-    onSyncClick: () -> Unit,
-    onCheckUpdateClick: () -> Unit,
-    onPrivacyClick: () -> Unit,
-    onSignOutClick: () -> Unit
-) {
-    val customColors = WishPlayThemeColors
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "Account",
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(customColors.surfaceContainer)
-        ) {
-            // Cloud Sync item
-            if (isGuest) {
-                ProfileListItem(
-                    icon = Icons.Default.PhoneAndroid,
-                    title = "This phone only",
-                    subtitle = "Your list is not backed up and is lost if you uninstall",
-                    showChevron = false
-                )
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSyncClick() }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(customColors.accent.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (syncState == SyncState.SYNCING) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = customColors.accent,
-                                strokeWidth = 2.5.dp
-                            )
+            "about" -> RoadPage("About WishPlay", { page = "" }) {
+                item {
+                    CardBox {
+                        LineRow("Check for updates", note = "Version ${com.jinatra.wishplay.BuildConfig.VERSION_NAME}", onClick = { viewModel.checkForUpdates(isManual = true) })
+                        LineRow("Home screen widget", note = "Your next release, on your home screen", onClick = {
+                            val manager = android.appwidget.AppWidgetManager.getInstance(context)
+                            if (manager.isRequestPinAppWidgetSupported) manager.requestPinAppWidget(
+                                android.content.ComponentName(context, com.jinatra.wishplay.widget.NextDropWidgetReceiver::class.java), null, null)
+                            else android.widget.Toast.makeText(context, "Touch and hold your home screen, then choose Widgets and WishPlay.", android.widget.Toast.LENGTH_LONG).show()
+                        })
+                    }
+                }
+                item { Text("Support the app", color = Color.White, style = MaterialTheme.typography.headlineMedium) }
+                item { DonationSection() }
+            }
+            else -> RoadPage("Settings", onBack) {
+                item {
+                    CardBox {
+                        if (uiState.user.isGuest) {
+                            LineRow("Guest", note = "Your list is only on this phone")
+                            Pill("Sign in with Google", viewModel::openSignInSheet, Modifier.fillMaxWidth().padding(bottom = 12.dp))
                         } else {
-                            Icon(
-                                imageVector = Icons.Default.Sync,
-                                contentDescription = null,
-                                tint = customColors.accent,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            LineRow(uiState.user.name, note = uiState.user.email)
+                            LineRow("Sync now", note = if (uiState.syncState == SyncState.SYNCING) "Syncing…" else "Wishlist backed up to your account", onClick = viewModel::triggerSync)
+                            LineRow("Sign out", onClick = viewModel::signOut)
                         }
                     }
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (syncState == SyncState.SYNCING) "Syncing..." else "Synced",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Your list is backed up to your Google account",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(customColors.accent.copy(alpha = 0.15f))
-                            .clickable { onSyncClick() }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "Sync now",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            color = customColors.accent
-                        )
+                }
+                item {
+                    CardBox {
+                        LineRow("Notifications", note = "What we tell you, and when", onClick = { page = "notifications" })
+                        LineRow("Games and stores", note = "Consoles you play", onClick = { page = "games" })
+                        LineRow("Your data", note = "Back up, import, privacy", onClick = { page = "data" })
+                        LineRow("About WishPlay", note = "Updates, widget, support", onClick = { page = "about" })
                     }
                 }
             }
-
-            ProfileDivider()
-
-
-
-            ProfileDivider()
-
-            ProfileListItem(
-                icon = Icons.Default.Download,
-                title = "Check for updates",
-                subtitle = "Version ${com.jinatra.wishplay.BuildConfig.VERSION_NAME} · Check now",
-                onClick = onCheckUpdateClick
-            )
-
-            ProfileDivider()
-
-            ProfileListItem(
-                icon = Icons.Default.Security,
-                title = "Privacy policy",
-                subtitle = "What we store and what we never collect",
-                onClick = onPrivacyClick
-            )
-
-            ProfileDivider()
-
-            ProfileListItem(
-                icon = Icons.Default.Info,
-                title = "About",
-                subtitle = "WishPlay is made by Jinatra",
-                showChevron = false
-            )
-
-            if (!isGuest) {
-                ProfileDivider()
-
-                ProfileListItem(
-                    icon = Icons.Default.ExitToApp,
-                    title = "Sign out",
-                    subtitle = "Switch to guest mode",
-                    onClick = onSignOutClick
-                )
-            }
         }
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
     }
-}
 
-@Composable
-private fun DangerZoneSection(
-    onDeleteAccountClick: () -> Unit
-) {
-    val customColors = WishPlayThemeColors
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "Danger zone",
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .border(BorderStroke(1.5.dp, customColors.outlineVariant), RoundedCornerShape(24.dp))
-                .clickable { onDeleteAccountClick() }
-                .padding(16.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(customColors.errorContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = customColors.error,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Delete your account",
-                        fontWeight = FontWeight.Bold,
-                        color = customColors.error
-                    )
-                    Text(
-                        text = "Removes your wishlist and profile from our servers. Cannot be undone.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+    if (uiState.isDeleteSheetOpen) DeleteAccountSheet(onDismiss = viewModel::closeDeleteSheet, onConfirmDelete = viewModel::deleteAccount)
+    if (uiState.isSignInSheetOpen) GoogleSignInSheet(onDismiss = viewModel::closeSignInSheet, onSignIn = { viewModel.signInWithGoogle(context) })
+    if (uiState.isPrivacySheetOpen) PrivacyPolicySheet(onDismiss = viewModel::closePrivacySheet)
+    if (uiState.isBatterySheetOpen) BackgroundWorkSheet(onDismiss = viewModel::closeBatterySheet)
+    if (uiState.isPrimingSheetOpen) NotificationPrimingSheet(
+        onDismiss = viewModel::closePrimingSheet,
+        onAllowClicked = {
+            viewModel.closePrimingSheet()
+            if (android.os.Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
-    }
-}
-
-@Composable
-private fun ProfileListItem(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    iconTint: Color = MaterialTheme.colorScheme.onSurface,
-    iconBg: Color = MaterialTheme.colorScheme.surfaceVariant,
-    showChevron: Boolean = true,
-    onClick: (() -> Unit)? = null
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(iconBg),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        if (showChevron) {
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun ProfileDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(WishPlayThemeColors.surfaceContainerHigh)
+    )
+    if (uiState.isUpdateSheetOpen && uiState.updateManifest != null) UpdateSheet(
+        manifest = uiState.updateManifest!!,
+        isForced = uiState.isUpdateForced,
+        status = uiState.updateStatus,
+        onDismiss = viewModel::closeUpdateSheet,
+        onDownloadAndInstall = viewModel::downloadAndInstallUpdate
     )
 }

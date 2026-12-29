@@ -183,6 +183,15 @@ class SearchViewModel @Inject constructor(
                 val result = searchRepository.addGameToWishlist(game)
                 result.onSuccess {
                     _snackbar.value = "Added ${game.title} to wishlist"
+                    viewModelScope.launch {
+                        try {
+                            searchRepository.fillDates(game)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // The game is saved; its dates load when the page is opened.
+                        }
+                    }
                 }.onFailure { error ->
                     _snackbar.value = "Couldn't add this game. Try again."
                 }

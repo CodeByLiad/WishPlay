@@ -83,7 +83,8 @@ import java.time.LocalDate
 @Composable
 fun GameDetailsScreen(
     viewModel: GameDetailsViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onFindPrice: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val customColors = WishPlayThemeColors
@@ -140,92 +141,21 @@ fun GameDetailsScreen(
                 customColors.accent
             }
 
-            // 1. Cover Image Banner with Back Button (extends behind status bar)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (game.coverUrl.isNullOrBlank()) 112.dp else 240.dp)
-                    .background(gameColor)
-            ) {
-                if (!game.coverUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = game.coverUrl,
-                        contentDescription = "Cover for ${game.title}",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                // Top gradient scrim for high-contrast status bar icon visibility
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(100.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color(0x99000000), Color.Transparent)
-                            )
-                        )
-                )
-
-                // Scrimmed Back Button with statusBarsPadding so it never clashes with status bar icons
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                                                .padding(start = 16.dp, top = 8.dp)
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(Color(0x8C16132E))
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White
-                    )
-                }
-            }
-
-            uiState.error?.let {
-                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(20.dp).clickable { viewModel.refresh() })
-            }
-            // 2. Logo overlapping Cover
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp)
-                    .offset(y = (-38).dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(5.dp)
-                ) {
-                    GameLogo(
-                        title = game.title,
-                        hue = gameColor,
-                        shapeType = CookieShapeType.fromKey(game.shapeKey),
-                        size = 76.dp,
-                        imageUrl = game.logoUrl ?: game.coverUrl, fallbackImageUrl = game.coverUrl
-                    )
-                }
-            }
-
-            // 3. Game Title and Developer
+            // 1. Full-colour header: back, cover, title and how long is left.
+            val tint = com.jinatra.wishplay.ui.road.gameTint(game.hueHex)
+            androidx.compose.runtime.SideEffect { com.jinatra.wishplay.ui.road.edgeTint = tint }
+            val headlineDays = game.daysUntilRelease()
             Column(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp)
-                    .offset(y = (-24).dp)
+                modifier = Modifier.fillMaxWidth().background(tint).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = game.title,
-                    fontFamily = DisplayFontFamily,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 28.sp,
-                    lineHeight = 32.sp,
-                    color = MaterialTheme.colorScheme.onSurface
+                com.jinatra.wishplay.ui.road.Pill("Back", onBack, filled = false)
+                com.jinatra.wishplay.ui.road.Cover(
+                    game.copy(coverUrl = game.coverUrl ?: game.logoUrl),
+                    Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp)
+                        .width(180.dp).height(240.dp).clip(RoundedCornerShape(22.dp))
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = game.title, style = MaterialTheme.typography.headlineLarge, color = Color.White)
                 if (game.isCustom) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -256,7 +186,7 @@ fun GameDetailsScreen(
                         Text(
                             text = "You added this yourself",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = Color.White
                         )
                     }
                 } else {
@@ -264,17 +194,30 @@ fun GameDetailsScreen(
                         text = game.developer ?: "Unknown developer",
                         fontFamily = BodyFontFamily,
                         fontSize = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Color.White
                     )
                 }
+                if (headlineDays != null && headlineDays > 0) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("$headlineDays", style = MaterialTheme.typography.displayLarge.copy(fontSize = 56.sp, lineHeight = 60.sp), color = Color.White)
+                        Text(if (headlineDays == 1) "day to go" else "days to go", color = Color.White, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(bottom = 10.dp))
+                    }
+                } else if (headlineDays != null) {
+                    Text("Out now", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                }
             }
+            uiState.error?.let {
+                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(20.dp).clickable { viewModel.refresh() })
+            }
+            Spacer(modifier = Modifier.height(16.dp))
 
             // 4. Quick Actions Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .offset(y = (-14).dp),
+                    .padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -328,6 +271,16 @@ fun GameDetailsScreen(
                         contentDescription = "Share",
                         tint = MaterialTheme.colorScheme.onSurface
                     )
+                }
+            }
+
+            if (game.inWishlist) {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.jinatra.wishplay.ui.road.Pill(
+                        if (game.status() == com.jinatra.wishplay.domain.model.ReleaseStatus.OUT_NOW) "Find the best price" else "Where to pre-order",
+                        { onFindPrice(game.id) }, Modifier.fillMaxWidth()
+                    )
+                    com.jinatra.wishplay.ui.library.YoursCard(game, viewModel::updateLibrary)
                 }
             }
 
@@ -459,7 +412,8 @@ fun GameDetailsScreen(
                                     text = "Released $platformDate",
                                     fontFamily = DisplayFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 28.sp,
+                                    fontSize = 20.sp,
+                                    lineHeight = 26.sp,
                                     color = customColors.success
                                 )
                             }
@@ -596,7 +550,7 @@ fun GameDetailsScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .background(Color(0x5516132E))
+                                    .background(Color(0x5508080A))
                             )
 
                             // Play Button in center

@@ -20,8 +20,8 @@ class SearchKeyboardRegressionTest {
             prefs.setOnboardingDone(true); prefs.setNotificationsAsked(true); prefs.setPreferredPlatforms(emptySet())
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            compose.waitUntil(15000) { compose.onAllNodesWithText("Search").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Search").performClick()
+            compose.waitUntil(15000) { compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Add a game").performClick()
             compose.onNodeWithText("Android").performClick()
             compose.onNode(hasSetTextAction()).performClick()
             try { compose.waitUntil(5000) {

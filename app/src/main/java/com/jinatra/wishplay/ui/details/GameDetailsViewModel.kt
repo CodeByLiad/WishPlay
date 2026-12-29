@@ -122,6 +122,10 @@ class GameDetailsViewModel @Inject constructor(
         _reqMode.value = mode
     }
 
+    fun updateLibrary(change: (Game) -> Game) {
+        viewModelScope.launch { wishlistRepository.updateLibrary(gameId, change) }
+    }
+
     fun toggleWishlist() {
         val game = uiState.value.game ?: return
         if (_updating.value) return

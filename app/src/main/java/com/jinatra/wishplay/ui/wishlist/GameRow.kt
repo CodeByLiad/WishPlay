@@ -41,8 +41,8 @@ fun GameRow(game: Game, position: GroupPosition, onClick: () -> Unit, modifier: 
     val glow = if (live) SuccessGreenDark else neon
     val shape = RoundedCornerShape(20.dp)
     Card(onClick = onClick, modifier = modifier.fillMaxWidth().border(1.dp, glow.copy(alpha = .45f), shape),
-        shape = shape, colors = CardDefaults.cardColors(containerColor = Color(0xFF14112B))) {
-        Box(Modifier.fillMaxWidth().aspectRatio(if (wide) 2.1f else 1.25f).background(Brush.linearGradient(listOf(Color(0xFF2A1B63), Color(0xFF14112B))))) {
+        shape = shape, colors = CardDefaults.cardColors(containerColor = Color(0xFF17171F))) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (wide) 2.1f else 1.25f).background(Brush.linearGradient(listOf(Color(0xFF2A1B63), Color(0xFF17171F))))) {
             if (game.coverUrl != null || game.logoUrl != null) {
                 AsyncImage(model = game.coverUrl ?: game.logoUrl, contentDescription = null,
                     modifier = Modifier.fillMaxSize().semantics { stateDescription = artwork },

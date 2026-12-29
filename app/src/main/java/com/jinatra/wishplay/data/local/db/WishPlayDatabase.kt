@@ -5,6 +5,7 @@ import androidx.room.RoomDatabase
 import com.jinatra.wishplay.data.local.dao.AlertDao
 import com.jinatra.wishplay.data.local.dao.WishlistDao
 import com.jinatra.wishplay.data.local.entity.GameEntity
+import com.jinatra.wishplay.data.local.entity.LibraryEntryEntity
 import com.jinatra.wishplay.data.local.entity.RecentAlertEntity
 import com.jinatra.wishplay.data.local.entity.ScheduledAlertEntity
 import com.jinatra.wishplay.data.local.entity.WishlistItemEntity
@@ -14,9 +15,10 @@ import com.jinatra.wishplay.data.local.entity.WishlistItemEntity
         GameEntity::class,
         WishlistItemEntity::class,
         ScheduledAlertEntity::class,
-        RecentAlertEntity::class
+        RecentAlertEntity::class,
+        LibraryEntryEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class WishPlayDatabase : RoomDatabase() {

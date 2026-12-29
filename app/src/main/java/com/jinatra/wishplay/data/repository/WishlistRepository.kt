@@ -8,6 +8,7 @@ import com.jinatra.wishplay.data.local.entity.GameWithWishlist
 import com.jinatra.wishplay.data.local.entity.WishlistItemEntity
 import com.jinatra.wishplay.data.local.prefs.UserPreferences
 import com.jinatra.wishplay.domain.model.Game
+import com.jinatra.wishplay.domain.model.PlayStatus
 import com.jinatra.wishplay.widget.NextDropWidgetUpdater
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -100,7 +101,8 @@ class WishlistRepository(
     }
 
     suspend fun saveGame(game: Game) {
-        val entity = game.toEntity()
+        val known = wishlistDao.getGameById(game.id)?.toDomainModel()
+        val entity = (if (known == null || game.isCustom) game else game.keepingPlatforms(known)).toEntity()
         wishlistDao.insertGame(entity)
         val wishlistItem = wishlistDao.getWishlistItem(game.id)
         if (wishlistItem != null && wishlistItem.deletedAt == null) {
@@ -117,6 +119,13 @@ class WishlistRepository(
         wishlistDao.updateTrackedPlatforms(gameId, platforms?.let { Json.encodeToString(it) })
         scheduleAlertsIfAvailable(gameId)
         context?.let { NextDropWidgetUpdater.updateWidget(it) }
+    }
+
+    /** Saves only the play and ownership details of a game. */
+    suspend fun updateLibrary(gameId: String, change: (Game) -> Game) {
+        val current = wishlistDao.getGameById(gameId)?.toDomainModel() ?: return
+        wishlistDao.saveLibraryEntry(change(current).toLibraryEntry())
+        wishlistDao.markChanged(gameId)
     }
 
     suspend fun addCustomGame(
@@ -276,6 +285,12 @@ internal fun GameWithWishlist.toDomainModel(): Game {
         priceAlertEnabled = wishlistItem?.priceAlertEnabled ?: false,
         orderIndex = wishlistItem?.orderIndex ?: 0,
         trackedPlatforms = wishlistItem?.trackedPlatformsJson?.let { runCatching { Json.decodeFromString<Set<String>>(it) }.getOrNull() },
+        playStatus = library?.status?.let { name -> PlayStatus.entries.find { it.name == name } } ?: PlayStatus.WISHLIST,
+        timesBeaten = library?.timesBeaten ?: 0,
+        hoursPlayed = library?.hoursPlayed ?: 0,
+        rating = library?.rating ?: 0,
+        playNotes = library?.notes.orEmpty(),
+        ownedOn = library?.ownedJson?.let { runCatching { Json.decodeFromString<Set<String>>(it) }.getOrNull() }.orEmpty(),
         releaseEvidence = runCatching { Json.decodeFromString<Map<String, List<com.jinatra.wishplay.domain.model.ReleaseEvidence>>>(game.releaseEvidenceJson) }.getOrDefault(emptyMap())
     )
 }
@@ -342,3 +357,19 @@ internal fun Game.toEntity(): GameEntity {
         )
         return entity
 }
+
+internal fun Game.toLibraryEntry() = com.jinatra.wishplay.data.local.entity.LibraryEntryEntity(
+    gameId = id,
+    status = playStatus.name,
+    timesBeaten = timesBeaten.coerceIn(0, 999),
+    hoursPlayed = hoursPlayed.coerceIn(0, 100_000),
+    rating = rating.coerceIn(0, 5),
+    notes = playNotes.take(20_000),
+    ownedJson = Json.encodeToString(ownedOn)
+)
+
+/** A single store's details list only its own platforms, so they add to what is known instead of replacing it. */
+internal fun Game.keepingPlatforms(known: Game): Game = copy(
+    platforms = known.platforms + platforms.mapValues { (name, date) -> date ?: known.platforms[name] },
+    releaseEvidence = known.releaseEvidence + releaseEvidence
+)

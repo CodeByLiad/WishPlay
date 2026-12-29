@@ -22,7 +22,7 @@ import java.util.Locale
 class UxFlowRegressionTest {
     @get:Rule val compose = createEmptyComposeRule()
 
-    @Test fun calendarCustomGameAndRemovalHaveRecoverableFlows() {
+    @Test fun calendarMyGamesAndRemovalHaveRecoverableFlows() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val entry = EntryPointAccessors.fromApplication(context.applicationContext, BootReceiverEntryPoint::class.java)
@@ -32,62 +32,37 @@ class UxFlowRegressionTest {
             UserPreferences(context).setOnboardingDone(true)
             UserPreferences(context).setNotificationsAsked(true)
         }
+        val seed = com.jinatra.wishplay.domain.model.Game("c_ux_seed", title, isCustom = true,
+            platforms = mapOf("PC" to java.time.LocalDate.now().plusDays(40).toString()))
+        runBlocking {
+            repository.saveGame(seed)
+            repository.addGameToWishlist(seed.id).getOrThrow()
+        }
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
-                compose.waitUntil(20000) { compose.onAllNodesWithText("My wishlist").fetchSemanticsNodes().isNotEmpty() }
-                screenshot("wishlist-empty")
-                compose.onNodeWithText("Search").performClick()
-                compose.onNodeWithText("Find games").assertIsDisplayed()
-                screenshot("search")
-                compose.onNodeWithText("Profile").performClick()
-                compose.onNodeWithText("Wishlist backups").assertIsDisplayed()
-                compose.onNodeWithText("Admin panel").assertDoesNotExist()
-                compose.onNodeWithText("WishPlay Pro").assertDoesNotExist()
-                compose.onNodeWithText("01978900129").performScrollTo().assertIsDisplayed()
-                screenshot("profile")
-                compose.onNodeWithContentDescription("Violet accent").performScrollTo().performClick()
-                compose.waitUntil(5000) {
-                    compose.onAllNodes(hasContentDescription("Violet accent") and isSelected()).fetchSemanticsNodes().isNotEmpty()
-                }
-                compose.onNodeWithContentDescription("Gold accent").performClick()
-                compose.waitUntil(5000) {
-                    compose.onAllNodes(hasContentDescription("Gold accent") and isSelected()).fetchSemanticsNodes().isNotEmpty()
-                }
-                compose.onNodeWithText("Alerts").performClick()
-                screenshot("alerts")
-                compose.onNodeWithContentDescription("Open the release calendar").performClick()
+                compose.waitUntil(20000) { compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
+                screenshot("road")
+                compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Open calendar"))
+                compose.onNodeWithText("Open calendar").performClick()
                 val month = YearMonth.now().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US))
-                compose.onNodeWithText(month).assertIsDisplayed()
-                screenshot("calendar")
+                compose.onNodeWithText(month, substring = true).assertIsDisplayed()
                 compose.onNodeWithContentDescription("Next month").performClick()
                 compose.onNodeWithText("This month").performClick()
-                compose.onNodeWithText(month).assertIsDisplayed()
+                compose.onNodeWithText(month, substring = true).performClick()
+                compose.onNodeWithText("Jump to a month").assertIsDisplayed()
+                screenshot("calendar-jump")
+                compose.onNodeWithText("Jan").performClick()
+                compose.onNodeWithText("January ${YearMonth.now().year}", substring = true).assertIsDisplayed()
                 compose.onNodeWithContentDescription("Back").performClick()
-                compose.onNodeWithText("Wishlist").performClick()
-                if (compose.onAllNodesWithContentDescription("Add game").fetchSemanticsNodes().isNotEmpty()) {
-                    compose.onNodeWithContentDescription("Add game").performClick()
-                }
-                compose.onNodeWithText("Add a custom game").performClick()
-                compose.onNodeWithText("e.g. Mango Rush").performTextInput(title)
-                compose.onNodeWithContentDescription("Back").performClick()
-                compose.onNodeWithText("Discard this game?").assertIsDisplayed()
-                compose.onNodeWithText("Keep editing").performClick()
-                screenshot("custom-form")
-                compose.onNodeWithContentDescription("Choose Release date").performScrollTo().performClick()
-                compose.onNodeWithText("Use date").assertIsDisplayed()
-                compose.onNodeWithText("Cancel").performClick()
-                // Saving stays available without scrolling to the end of the form.
-                compose.onNodeWithText("Save to wishlist").assertIsDisplayed().performClick()
-                compose.waitUntil(15000) { compose.onAllNodesWithText("You added this yourself").fetchSemanticsNodes().isNotEmpty() }
-                compose.onNodeWithText(title).assertIsDisplayed()
-                screenshot("custom-saved-details")
-                compose.onNodeWithContentDescription("Back").performClick()
-                screenshot("wishlist-populated")
+
+                compose.waitUntil(5000) { compose.onAllNodesWithText("My games").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("My games").performClick()
+                compose.waitUntil(5000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
                 compose.onAllNodesWithText(title).onFirst().performClick()
+                compose.waitUntil(15000) { compose.onAllNodesWithText("Remove from list").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithText("Remove from list").performClick()
                 compose.onNodeWithText("Remove from wishlist?").assertIsDisplayed()
                 compose.onNodeWithText("Keep game").performClick()
-                compose.onNodeWithText("Remove from list").assertIsDisplayed()
                 compose.onNodeWithText("Remove from list").performClick()
                 compose.onNodeWithText("Remove", substring = false).performClick()
                 compose.waitUntil(5000) { compose.onAllNodesWithText("Add to wishlist").fetchSemanticsNodes().isNotEmpty() }

@@ -5,16 +5,19 @@ sealed class Screen(val route: String) {
     object Main : Screen("main")
     object CustomGame : Screen("custom_game")
     object Calendar : Screen("calendar")
+    object Search : Screen("search")
+    object Library : Screen("library")
+    object Stats : Screen("stats")
+    object Deals : Screen("deals")
+    object Free : Screen("free")
+    object Updates : Screen("updates")
+    object Settings : Screen("settings")
+    object Buy : Screen("buy/{gameId}") {
+        fun createRoute(gameId: String) = "buy/$gameId"
+    }
     data class Details(val gameId: String) : Screen("details/{gameId}") {
         companion object {
             fun createRoute(gameId: String) = "details/$gameId"
         }
     }
-}
-
-enum class NavigationTab(val route: String, val title: String) {
-    WISHLIST("wishlist", "Wishlist"),
-    SEARCH("search", "Search"),
-    ALERTS("alerts", "Alerts"),
-    PROFILE("profile", "Profile")
 }
