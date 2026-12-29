@@ -74,7 +74,7 @@ class AppUiRegressionTest {
         try {
             ActivityScenario.launch<MainActivity>(intent).use {
                 compose.waitUntil(20000) { compose.onAllNodesWithText("Platforms to track").fetchSemanticsNodes().isNotEmpty() }
-                compose.onAllNodesWithText("Remove from list").onFirst().performScrollTo().performClick()
+                compose.onNodeWithText("Remove from wishlist").performScrollTo().performClick()
                 compose.onNodeWithText("Remove").performClick()
                 compose.waitUntil(10000) { compose.onAllNodesWithText("Platforms to track").fetchSemanticsNodes().isEmpty() &&
                     compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }

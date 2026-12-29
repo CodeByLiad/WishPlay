@@ -4,22 +4,17 @@ import com.jinatra.wishplay.ui.road.Ink
 import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import coil.compose.AsyncImage
 import com.jinatra.wishplay.domain.model.GAME_STORES
 import com.jinatra.wishplay.domain.model.Game
 import com.jinatra.wishplay.domain.model.ReleaseStatus
@@ -87,36 +82,6 @@ fun BuyScreen(viewModel: StoreViewModel, gameId: String, onBack: () -> Unit) {
         if (pages.isNotEmpty()) item {
             CardBox { pages.forEach { (store, url) -> LineRow(store, note = "Open the store to see the price", onClick = { visit(store, url) }) } }
         }
-    }
-}
-
-@Composable
-fun FreeScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
-    val giveaways by viewModel.giveaways.collectAsState()
-    val uri = LocalUriHandler.current
-    LaunchedEffect(Unit) { viewModel.loadGiveaways() }
-    RoadPage("Free games", onBack) {
-        item { Text("Claim once, keep forever", color = Ink, style = MaterialTheme.typography.headlineMedium) }
-        val items = giveaways.items
-        if (items == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        else if (items.isEmpty()) {
-            item { Text(if (giveaways.failed) "The list did not load. Check your connection." else "Nothing is free to claim right now.", color = Muted) }
-            if (giveaways.failed) item { Pill("Try again", viewModel::loadGiveaways, filled = false) }
-        } else {
-            items(items, key = { it.id }) { gift ->
-                CardBox {
-                    if (gift.imageUrl != null) AsyncImage(gift.imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.padding(top = 12.dp).fillMaxWidth().aspectRatio(2.2f).clip(RoundedCornerShape(14.dp)))
-                    LineRow(gift.title, note = listOfNotNull(gift.store, gift.worth?.let { "was $it" }, gift.endDate?.let { "claim by $it" }).joinToString(" · "))
-                    Pill("Claim on ${gift.store}", {
-                        viewModel.remember(PendingVisit(free = true, title = gift.title, store = gift.store, imageUrl = gift.imageUrl)) {
-                            runCatching { uri.openUri(gift.claimUrl) }
-                        }
-                    }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
-                }
-            }
-        }
-        item { TextButton(onClick = { runCatching { uri.openUri("https://www.gamerpower.com") } }) { Text("Giveaway data by GamerPower", color = Muted) } }
     }
 }
 
