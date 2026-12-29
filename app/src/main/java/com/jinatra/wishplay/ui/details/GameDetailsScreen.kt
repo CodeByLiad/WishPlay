@@ -120,7 +120,12 @@ fun GameDetailsScreen(
             title = { Text("Remove from wishlist?") },
             text = { Text("${game.title} will leave your wishlist and its release reminders will stop.") },
             confirmButton = { androidx.compose.material3.TextButton(onClick = {
-                showRemove = false; viewModel.toggleWishlist()
+                showRemove = false
+                // A toast, not the page's snackbar: the page is closing.
+                viewModel.toggleWishlist { message ->
+                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                    onBack()
+                }
             }) { Text("Remove") } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { showRemove = false }) { Text("Keep game") } }
         )
@@ -143,7 +148,7 @@ fun GameDetailsScreen(
             }
 
             // 1. Full-colour header: back, cover, title and how long is left.
-            val tint = com.jinatra.wishplay.ui.road.gameTint(game.hueHex)
+            val tint = com.jinatra.wishplay.ui.road.gameTint(com.jinatra.wishplay.ui.road.posterHex(game))
             androidx.compose.runtime.SideEffect { com.jinatra.wishplay.ui.road.edgeTint = tint }
             val headlineDays = game.daysUntilRelease()
             com.jinatra.wishplay.ui.theme.OnColour {

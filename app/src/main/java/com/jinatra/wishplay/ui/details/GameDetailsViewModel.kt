@@ -126,7 +126,8 @@ class GameDetailsViewModel @Inject constructor(
         viewModelScope.launch { wishlistRepository.updateLibrary(gameId, change) }
     }
 
-    fun toggleWishlist() {
+    /** [onRemoved] runs once the game has left the wishlist, so the page can close itself. */
+    fun toggleWishlist(onRemoved: (String) -> Unit = {}) {
         val game = uiState.value.game ?: return
         if (_updating.value) return
         _updating.value = true
@@ -134,7 +135,7 @@ class GameDetailsViewModel @Inject constructor(
             try {
                 if (game.inWishlist) {
                     wishlistRepository.removeGameFromWishlist(game.id)
-                    _snackbar.value = "${game.title} removed from your wishlist"
+                    onRemoved("${game.title} removed from your wishlist")
                 } else {
                     wishlistRepository.saveGame(game)
                     wishlistRepository.addGameToWishlist(game.id).onSuccess {

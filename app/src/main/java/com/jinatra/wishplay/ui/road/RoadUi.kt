@@ -46,6 +46,74 @@ fun gameTint(hex: String): Color {
     return lerp(base, Color.Black, .22f)
 }
 
+private val posterColours = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+/**
+ * The colour of the game's poster, so the screen behind a card matches it. Falls back to the
+ * game's stored colour while the image loads, or when there is none.
+ */
+@Composable
+fun posterHex(game: Game): String {
+    val url = game.coverUrl?.takeUnless { it.isBlank() } ?: return game.hueHex
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val colour by androidx.compose.runtime.produceState(posterColours[url], url) {
+        value = posterColours[url] ?: runCatching {
+            val request = coil.request.ImageRequest.Builder(context).data(url).size(96).allowHardware(false).build()
+            val drawable = coil.Coil.imageLoader(context).execute(request).drawable
+            val bitmap = (drawable as android.graphics.drawable.BitmapDrawable).bitmap
+            // Only the middle that a road card shows; colour cropped away would not match.
+            val width = minOf(bitmap.width, (bitmap.height * 1.52f).toInt()).coerceAtLeast(1)
+            val height = minOf(bitmap.height, (bitmap.width / 1.52f).toInt()).coerceAtLeast(1)
+            val pixels = IntArray(width * height)
+            bitmap.getPixels(pixels, 0, width, (bitmap.width - width) / 2, (bitmap.height - height) / 2, width, height)
+            dominantHex(pixels)
+        }.getOrNull()?.also { posterColours[url] = it }
+    }
+    return colour ?: game.hueHex
+}
+
+/** The most present vivid hue, darkened so white text stays readable. Grey art gives a dark grey. */
+internal fun dominantHex(pixels: IntArray): String {
+    val weights = FloatArray(24)
+    val sums = Array(24) { FloatArray(2) }
+    val hsv = FloatArray(3)
+    for (pixel in pixels) {
+        rgbToHsv(pixel, hsv)
+        if (hsv[1] < .2f || hsv[2] < .15f) continue
+        val bin = (hsv[0] / 15f).toInt().coerceIn(0, 23)
+        val weight = hsv[1] * hsv[2]
+        weights[bin] += weight
+        sums[bin][0] += hsv[0] * weight
+        sums[bin][1] += hsv[1] * weight
+    }
+    val best = weights.indices.maxByOrNull { weights[it] } ?: 0
+    if (weights[best] < pixels.size * .01f) return "#34343C"
+    return hsvToHex(sums[best][0] / weights[best], (sums[best][1] / weights[best]).coerceIn(.5f, .85f), .46f)
+}
+
+private fun rgbToHsv(pixel: Int, out: FloatArray) {
+    val r = (pixel shr 16 and 255) / 255f
+    val g = (pixel shr 8 and 255) / 255f
+    val b = (pixel and 255) / 255f
+    val max = maxOf(r, g, b)
+    val delta = max - minOf(r, g, b)
+    val hue = when {
+        delta == 0f -> 0f
+        max == r -> 60f * (((g - b) / delta + 6f) % 6f)
+        max == g -> 60f * ((b - r) / delta + 2f)
+        else -> 60f * ((r - g) / delta + 4f)
+    }
+    out[0] = hue; out[1] = if (max == 0f) 0f else delta / max; out[2] = max
+}
+
+private fun hsvToHex(h: Float, s: Float, v: Float): String {
+    fun channel(n: Int): Int {
+        val k = (n + h / 60f) % 6f
+        return ((v - v * s * maxOf(0f, minOf(k, 4f - k, 1f))) * 255).toInt()
+    }
+    return "#%02X%02X%02X".format(channel(5), channel(3), channel(1))
+}
+
 @Composable
 fun Cover(game: Game, modifier: Modifier = Modifier) {
     Box(modifier.background(gameTint(game.hueHex)), contentAlignment = Alignment.Center) {

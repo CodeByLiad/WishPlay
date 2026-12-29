@@ -65,7 +65,9 @@ class UxFlowRegressionTest {
                 compose.onNodeWithText("Keep game").performClick()
                 compose.onNodeWithText("Remove from list").performClick()
                 compose.onNodeWithText("Remove", substring = false).performClick()
-                compose.waitUntil(5000) { compose.onAllNodesWithText("Add to wishlist").fetchSemanticsNodes().isNotEmpty() }
+                // The page closes itself, back to My games, without the removed title.
+                compose.waitUntil(5000) { compose.onAllNodesWithText("Remove from list").fetchSemanticsNodes().isEmpty() &&
+                    compose.onAllNodesWithText(title).fetchSemanticsNodes().isEmpty() }
             }
         } finally {
             runBlocking { repository.wishlistGames.first().filter { it.title == title }.forEach {
