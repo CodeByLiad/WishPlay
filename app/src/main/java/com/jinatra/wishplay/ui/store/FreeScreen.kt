@@ -99,9 +99,12 @@ fun FreeScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
             return@RoadPage
         }
         item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Dropdown("Type", offer.label, Offer.entries.map { it to it.label }, { it == offer }, { offer = it })
-                Dropdown("Sort", order.label.removePrefix("Price: "), Order.entries.map { it to it.label }, { it == order }, { order = it })
+            // Always one row: each filter gets half, whatever it currently says.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Dropdown("Type", offer.label, Offer.entries.map { it to it.label }, { it == offer }, { offer = it },
+                    Modifier.weight(1f), tint = Color(0xFF5B3FA8))
+                Dropdown("Sort by", order.label.removePrefix("Price: "), Order.entries.map { it to it.label }, { it == order }, { order = it },
+                    Modifier.weight(1f), tint = Color(0xFF0F6B4C))
             }
         }
         if (shown.isEmpty()) item {
