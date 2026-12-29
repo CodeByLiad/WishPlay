@@ -1,9 +1,9 @@
 {
-  "versionCode": 9,
-  "versionName": "1.5.0",
-  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.5.0/WishPlay-1.5.0-Jinatra.apk",
-  "sha256": "69386b27651907b70a6c1c2f6d057af85d2bda98d3a287516b56faf4facf3ecf",
+  "versionCode": 10,
+  "versionName": "1.6.0",
+  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.6.0/WishPlay-1.6.0-Jinatra.apk",
+  "sha256": "c4e9aeda333369ac269fa6528b73ed7d52474d1d1e06ba82518da3babbae1b38",
   "minSupportedVersionCode": 1,
-  "releaseNotes": "New look: floating navigation pill, neon game cards, Next Drop hero, navy dark theme and Space Grotesk font. Better search ranking for games. Every feature remains free.",
-  "publishedAt": "2026-12-21T13:30:00Z"
+  "releaseNotes": "New home screen, nine themes, more upcoming games. Signed with a new key: export a backup, uninstall the old app, then install this one.",
+  "publishedAt": "2026-12-29T16:05:11Z"
 }
