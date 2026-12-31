@@ -95,7 +95,7 @@ class FeaturedPlaySearchTest {
                 compose.onNodeWithText("Offroad League Online").assertIsDisplayed()
                 screenshot("search")
                 compose.onNodeWithText("Offroad League Online").performClick()
-                compose.waitUntil(10000) { compose.onAllNodesWithText("Rooster Games").fetchSemanticsNodes().isNotEmpty() }
+                compose.waitUntil(10000) { compose.onAllNodesWithText("Rooster Games", substring = true).fetchSemanticsNodes().isNotEmpty() }
                 screenshot("details")
                 if (!saved) {
                     compose.onAllNodesWithText("Add to wishlist").onFirst().performScrollTo().performClick()

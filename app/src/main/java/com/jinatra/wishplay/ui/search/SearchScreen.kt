@@ -158,21 +158,42 @@ fun SearchScreen(
                 onKeyboardAction = { viewModel.onSubmitSearch(); keyboardController?.hide() }
             )
 
+            // Always in reach. While searching it shrinks to a pill beside the filter, leaving room for results.
+            if (inputState.text.isBlank()) Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp)
+                    .clip(RoundedCornerShape(20.dp)).background(Color(0xFF5B3FA8))
+                    .clickable(onClick = onNavigateToCustom).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFF5B3FA8))
+                }
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text("Add your own game", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Not listed? Type a name and date.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
             val chosenPlatforms = uiState.selectedPlatform.split(",")
             val platformLabel = chosenPlatforms.joinToString(", ") { platformShortNames[it] ?: it }
-            Dropdown(
-                label = "Platform",
-                value = if (chosenPlatforms.size > 2) "${chosenPlatforms.size} selected" else platformLabel,
-                options = platforms.map { it to (platformShortNames[it] ?: it) },
-                isSelected = { it in chosenPlatforms },
-                onPick = { picked ->
-                    val next = if (picked == "All") emptyList()
-                        else platforms.filter { it != "All" && (it in chosenPlatforms) != (it == picked) }
-                    viewModel.onPlatformSelected(next.joinToString(",").ifEmpty { "All" })
-                },
-                multi = true,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+            ) {
+                Dropdown(
+                    label = "Platform",
+                    value = if (chosenPlatforms.size > 2) "${chosenPlatforms.size} selected" else platformLabel,
+                    options = platforms.map { it to (platformShortNames[it] ?: it) },
+                    isSelected = { it in chosenPlatforms },
+                    onPick = { picked ->
+                        val next = if (picked == "All") emptyList()
+                            else platforms.filter { it != "All" && (it in chosenPlatforms) != (it == picked) }
+                        viewModel.onPlatformSelected(next.joinToString(",").ifEmpty { "All" })
+                    },
+                    multi = true,
+                                )
+                if (inputState.text.isNotBlank()) com.jinatra.wishplay.ui.road.Pill("Add your own", onNavigateToCustom, filled = false)
+            }
 
             // Main Content Area
             LazyColumn(
@@ -247,19 +268,7 @@ fun SearchScreen(
                 }
 
                 // Loading State
-                if (uiState.isLoading) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            androidx.compose.material3.LoadingIndicator(
-                                color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp))
-                        }
-                    }
-                }
+                if (uiState.isLoading) items(6) { com.jinatra.wishplay.ui.components.SkeletonRow() }
 
                 // Empty State (Query has no matches)
                 // Also waits on the cross-platform fetch: offering "Add as a custom game" while it
@@ -312,14 +321,7 @@ fun SearchScreen(
                 }
 
                 if (uiState.isOtherPlatformsLoading && uiState.query.isNotBlank()) {
-                    item {
-                        Text(
-                            text = "Checking other platforms…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                    }
+                    items(2) { com.jinatra.wishplay.ui.components.SkeletonRow() }
                 }
 
                 if (uiState.otherPlatformResults.isNotEmpty()) {
@@ -394,31 +396,6 @@ fun SearchScreen(
                         },
                         Modifier.fillMaxWidth(), filled = false
                     )
-                }
-
-                // Bottom note
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Can't find a game? ",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "Add it yourself",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = customColors.accent,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .clickable { onNavigateToCustom() }
-                        )
-                    }
                 }
             }
         }

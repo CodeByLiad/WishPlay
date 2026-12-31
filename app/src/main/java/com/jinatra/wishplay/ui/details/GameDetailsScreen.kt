@@ -85,7 +85,7 @@ import java.time.LocalDate
 fun GameDetailsScreen(
     viewModel: GameDetailsViewModel,
     onBack: () -> Unit,
-    onFindPrice: (String) -> Unit = {}
+    store: com.jinatra.wishplay.ui.store.StoreViewModel
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val customColors = WishPlayThemeColors
@@ -105,7 +105,7 @@ fun GameDetailsScreen(
     if (game == null) {
         Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            if (uiState.isLoading) CircularProgressIndicator()
+            if (uiState.isLoading) DetailsSkeleton()
             else {
                 Text(uiState.error ?: "Game details are unavailable.")
                 ExpressiveButton(onClick = viewModel::refresh, text = "Try again")
@@ -130,9 +130,26 @@ fun GameDetailsScreen(
             dismissButton = { androidx.compose.material3.TextButton(onClick = { showRemove = false }) { Text("Keep game") } }
         )
     }
+    val tint = com.jinatra.wishplay.ui.road.gameTint(com.jinatra.wishplay.ui.road.posterHex(game))
+    androidx.compose.runtime.SideEffect { com.jinatra.wishplay.ui.road.edgeTint = tint }
+    val offers by store.offers.collectAsState()
+    val trailer by store.trailer.collectAsState()
+    val hasPc = "PC" in game.platforms && !game.isCustom
+    LaunchedEffect(game.id, hasPc) { if (hasPc) store.loadOffers(game) }
+    LaunchedEffect(game.id) { if (!game.isCustom) store.loadTrailer(game) }
+    val shown = if (hasPc) offers else com.jinatra.wishplay.ui.store.Loaded(emptyList())
+    val best = shown.items.orEmpty().filter { it.usd != null }.minByOrNull { it.usd!! }
+    fun open(url: String) { runCatching { uriHandler.openUri(url) } }
+    fun visit(name: String, url: String) {
+        // Only a saved game gets the "did you buy it?" question afterwards.
+        if (game.inWishlist) store.remember(com.jinatra.wishplay.ui.store.PendingVisit(false, game.title, name, game.id)) { open(url) }
+        else open(url)
+    }
+    com.jinatra.wishplay.ui.theme.OnColour {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = tint,
+        contentColor = Color.White,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { paddingValues ->
         Column(
@@ -142,93 +159,45 @@ fun GameDetailsScreen(
                 // Inside the scroll, so the page reaches the bottom edge of the screen.
                 .padding(bottom = paddingValues.calculateBottomPadding() + 40.dp)
         ) {
-            val gameColor = try {
-                Color(android.graphics.Color.parseColor(game.hueHex))
-            } catch (_: Exception) {
-                customColors.accent
-            }
-
-            // 1. Full-colour header: back, cover, title and how long is left.
-            val tint = com.jinatra.wishplay.ui.road.gameTint(com.jinatra.wishplay.ui.road.posterHex(game))
-            androidx.compose.runtime.SideEffect { com.jinatra.wishplay.ui.road.edgeTint = tint }
-            val headlineDays = game.daysUntilRelease()
-            // The header and the player's own actions share the poster colour.
-            Column(Modifier.fillMaxWidth().background(tint).padding(bottom = 16.dp)) {
-            com.jinatra.wishplay.ui.theme.OnColour { CountdownHeader(game, tint, headlineDays, onBack) }
-            uiState.error?.let {
-                Text(it, color = Color.White,
-                    modifier = Modifier.padding(20.dp).clickable { viewModel.refresh() })
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // 4. Quick Actions Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Removing sits at the bottom of the page, away from everyday taps.
-                if (game.inWishlist) Spacer(modifier = Modifier.weight(1f))
-                else ExpressiveButton(
-                    onClick = { viewModel.toggleWishlist() },
-                    enabled = !uiState.isUpdating,
-                    modifier = Modifier.weight(1f),
-                    style = ButtonStyle.GOLD,
-                    leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = if (uiState.isUpdating) "Updating…" else "Add to wishlist"
-                )
-
-                if (game.inWishlist) {
-                    IconButton(
-                        onClick = viewModel::toggleAlert,
-                        enabled = !uiState.isUpdating,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(if (game.alertEnabled) customColors.accent else customColors.surfaceContainerHigh)
-                    ) {
-                        Icon(
-                            imageVector = if (game.alertEnabled) Icons.Default.Notifications else Icons.Default.NotificationsOff,
-                            contentDescription = if (game.alertEnabled) "Turn release alerts off" else "Turn release alerts on",
-                            tint = if (game.alertEnabled) customColors.onAccent else MaterialTheme.colorScheme.onSurface
-                        )
+            TrailerHeader(game, tint, trailer, onBack = onBack, onAlert = viewModel::toggleAlert,
+                onShare = {
+                    val sendIntent = Intent().apply {
+                        action = Intent.ACTION_SEND
+                        putExtra(Intent.EXTRA_TEXT, "Follow ${game.title} on WishPlay!")
+                        type = "text/plain"
                     }
-                }
+                    context.startActivity(Intent.createChooser(sendIntent, "Share game"))
+                },
+                onWatchElsewhere = {
+                    open(game.trailerYoutubeId?.let { "https://www.youtube.com/watch?v=$it" }
+                        ?: "https://www.youtube.com/results?search_query=${Uri.encode("${game.title} official trailer")}")
+                })
 
-                IconButton(
-                    onClick = {
-                        val sendIntent = Intent().apply {
-                            action = Intent.ACTION_SEND
-                            putExtra(Intent.EXTRA_TEXT, "Follow ${game.title} on WishPlay!")
-                            type = "text/plain"
-                        }
-                        context.startActivity(Intent.createChooser(sendIntent, "Share game"))
-                    },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .border(BorderStroke(1.dp, Color.White.copy(alpha = .5f)), RoundedCornerShape(24.dp))
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
-                        contentDescription = "Share",
-                        tint = Color.White
-                    )
-                }
-            }
-
-            if (game.inWishlist) {
-                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    com.jinatra.wishplay.ui.road.Pill(
-                        if (game.status() == com.jinatra.wishplay.domain.model.ReleaseStatus.OUT_NOW) "Find the best price" else "Where to pre-order",
-                        { onFindPrice(game.id) }, Modifier.fillMaxWidth()
-                    )
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(game.title, fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.Black, color = Color.White,
+                    modifier = Modifier.padding(top = 8.dp))
+                Text(
+                    listOfNotNull(if (game.isCustom) "Custom game · You added this yourself" else game.developer,
+                        game.platforms.keys.joinToString(", ").ifEmpty { null }).joinToString(" · "),
+                    color = Color.White
+                )
+                uiState.error?.let { Text(it, color = Color.White, modifier = Modifier.clickable { viewModel.refresh() }) }
+                CountAndPrice(game, game.daysUntilRelease(), shown, best)
+                if (!game.inWishlist) com.jinatra.wishplay.ui.road.Pill(
+                    if (uiState.isUpdating) "Updating…" else "Add to wishlist",
+                    { viewModel.toggleWishlist() }, Modifier.fillMaxWidth()
+                )
+                Text("Where to get it", style = MaterialTheme.typography.headlineMedium, color = Color.White, modifier = Modifier.padding(top = 10.dp))
+                StoreBoard(shown, loading = hasPc && offers.items == null, best = best,
+                    pages = com.jinatra.wishplay.ui.store.storeLinks(game), onRetry = { store.loadOffers(game) }, onOpen = ::visit)
+                if (game.inWishlist) {
+                    Text("Your copy", style = MaterialTheme.typography.headlineMedium, color = Color.White, modifier = Modifier.padding(top = 10.dp))
                     com.jinatra.wishplay.ui.library.YoursCard(game, viewModel::updateLibrary)
                 }
+                if (game.platforms.isNotEmpty()) Text("Release dates", style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White, modifier = Modifier.padding(top = 10.dp))
             }
-            }
+            Spacer(Modifier.height(10.dp))
 
             // 5. Platform switcher
             if (game.platforms.size > 1) Dropdown(
@@ -242,26 +211,35 @@ fun GameDetailsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 6. Release Date Hero Card
-            Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (!game.isCustom) Text("Release dates by source", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (game.platforms.isNotEmpty()) Column(
+                Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel).padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
                 game.platforms.forEach { (platform, date) ->
                     Row(modifier = Modifier.fillMaxWidth().clickable { viewModel.selectPlatform(platform) }.padding(vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(platform, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
-                        Text(date ?: "Date TBA", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(platform, modifier = Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(readable(date), color = Color.White)
                     }
                     val evidence = game.releaseEvidence[platform].orEmpty()
                     if (evidence.map { it.date }.distinct().size > 1) Text("Sources differ · linked store date shown above",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        style = MaterialTheme.typography.bodySmall, color = Color.White)
                     evidence.forEach { source ->
-                        Text("${source.source}: ${source.date ?: "Date TBA"}",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable { runCatching { uriHandler.openUri(source.url) } }.padding(vertical = 8.dp))
+                        Text("${source.source}: ${readable(source.date)}  ›",
+                            style = MaterialTheme.typography.bodySmall, color = Color.White,
+                            modifier = Modifier.clickable { open(source.url) }.padding(vertical = 8.dp))
                     }
                 }
             }
+            // With one platform there is nothing to switch between.
+            if (game.platforms.size > 1) Dropdown(
+                label = "Platform",
+                value = uiState.selectedPlatform ?: "Choose",
+                options = game.platforms.keys.map { it to it },
+                isSelected = { it == uiState.selectedPlatform },
+                onPick = viewModel::selectPlatform,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                tint = Color(0xFF5B3FA8)
+            )
             if (game.inWishlist) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Platforms to track", style = MaterialTheme.typography.headlineMedium)
@@ -277,150 +255,7 @@ fun GameDetailsScreen(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            val platformDate = uiState.selectedPlatform?.let { game.platforms[it] }
-            val daysUntil = platformDate?.let {
-                try {
-                    java.time.temporal.ChronoUnit.DAYS.between(
-                        LocalDate.now(),
-                        LocalDate.parse(it)
-                    ).toInt()
-                } catch (_: Exception) {
-                    null
-                }
-            }
-
-            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                when {
-                    platformDate == null -> {
-                        // TBA card (Prototype: 2px dashed outline, "To be announced", "Expected in 2027")
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(28.dp))
-                                .border(
-                                    BorderStroke(2.dp, customColors.outlineVariant),
-                                    RoundedCornerShape(28.dp)
-                                )
-                                .padding(20.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = "Release date",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = if (game.id.startsWith("steam_") || game.id.startsWith("play_") || game.id.startsWith("apple_")) "Date unavailable" else stringResource(R.string.tba_date),
-                                    fontFamily = DisplayFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 28.sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (game.expectedYear != null) "Expected in ${game.expectedYear}. We'll alert you the moment a date is set."
-                                    else "This source has not provided a release date. You can still save this game.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                    daysUntil != null && daysUntil <= 0 -> {
-                        // Out now card
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(28.dp))
-                                .background(customColors.successContainer)
-                                .padding(20.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = "Out now on ${uiState.selectedPlatform}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = customColors.success
-                                )
-                                Text(
-                                    text = "Released $platformDate",
-                                    fontFamily = DisplayFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 20.sp,
-                                    lineHeight = 26.sp,
-                                    color = customColors.success
-                                )
-                            }
-                        }
-                    }
-                    else -> {
-                        // Upcoming Hero Card
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(32.dp))
-                                .background(customColors.accent)
-                                .padding(20.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    text = if (game.isCustom) "Your date: $platformDate" else "Releases $platformDate",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = customColors.onAccent
-                                )
-                                Row(verticalAlignment = Alignment.Bottom) {
-                                    Text(
-                                        text = "${daysUntil ?: 0}",
-                                        fontFamily = DisplayFontFamily,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 72.sp,
-                                        lineHeight = 64.sp,
-                                        color = customColors.onAccent
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = if (daysUntil == 1) "day to go" else "days to go",
-                                        fontFamily = DisplayFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 20.sp,
-                                        color = customColors.onAccent,
-                                        modifier = Modifier.padding(bottom = 8.dp)
-                                    )
-                                }
-                                WavyProgressIndicator(
-                                    progress = game.progress,
-                                    color = customColors.onAccent
-                                )
-
-                                if (!game.movedFromDate.isNullOrBlank()) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Update,
-                                            contentDescription = null,
-                                            tint = customColors.onAccent,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = "Delayed from ${game.movedFromDate}",
-                                            fontFamily = BodyFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp,
-                                            color = customColors.onAccent
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // 7. Notes Section for Custom Game
             if (game.isCustom) {
@@ -446,119 +281,6 @@ fun GameDetailsScreen(
                 }
                 Spacer(modifier = Modifier.height(24.dp))
             } else {
-                // 8. Trailer Section
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "Trailer",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    if (game.hasTrailer) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(180.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(gameColor)
-                                .clickable {
-                                    val videoId = game.trailerYoutubeId ?: "dQw4w9WgXcQ"
-                                    val intent = Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://www.youtube.com/watch?v=$videoId")
-                                    )
-                                    context.startActivity(intent)
-                                }
-                        ) {
-                            if (!game.coverUrl.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = game.coverUrl,
-                                    contentDescription = "Trailer preview",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                            // Dark overlay
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color(0x5508080A))
-                            )
-
-                            // Play Button in center
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .background(customColors.accent),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = "Play trailer",
-                                    tint = customColors.onAccent,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                            }
-
-                            // Watch on YouTube caption at bottom
-                            Text(
-                                text = "Watch on YouTube",
-                                fontFamily = BodyFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = Color.White,
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(14.dp)
-                            )
-                        }
-                    } else {
-                        // Trailer TBA Card (PRD: "Trailer will be shared later")
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .border(
-                                    BorderStroke(2.dp, customColors.outlineVariant),
-                                    RoundedCornerShape(24.dp)
-                                )
-                                .padding(18.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = "Trailer unavailable from this source",
-                                    fontFamily = DisplayFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Open the store listing to check available videos.",
-                                    fontFamily = BodyFontFamily,
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                val listingUrl = game.releaseEvidence[uiState.selectedPlatform].orEmpty().firstOrNull()?.url
-                if (listingUrl != null && listingUrl.startsWith("https://")) {
-                    Box(Modifier.padding(horizontal = 20.dp)) {
-                        ExpressiveButton(text = "Open store listing", style = ButtonStyle.TONAL,
-                            onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(listingUrl))) })
-                    }
-                    Spacer(Modifier.height(24.dp))
-                }
-
                 // 9. About Section
                 if (!game.about.isNullOrBlank()) {
                     Column(
@@ -571,7 +293,7 @@ fun GameDetailsScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = game.about,
+                            text = androidx.core.text.HtmlCompat.fromHtml(game.about, androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -596,7 +318,9 @@ fun GameDetailsScreen(
                             androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                                 listOf("min" to "Minimum", "rec" to "Recommended").forEachIndexed { index, (mode, label) ->
                                     SegmentedButton(selected = uiState.reqMode == mode, onClick = { viewModel.setReqMode(mode) },
-                                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, 2), colors = com.jinatra.wishplay.ui.components.neonSegmentedColors()) { Text(label) }
+                                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, 2), colors = androidx.compose.material3.SegmentedButtonDefaults.colors(
+                                            activeContainerColor = Color.White, activeContentColor = Color.Black, activeBorderColor = Color.White,
+                                            inactiveContainerColor = Panel, inactiveContentColor = Color.White, inactiveBorderColor = Color.White)) { Text(label) }
                                 }
                             }
 
@@ -607,7 +331,7 @@ fun GameDetailsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(customColors.surfaceContainer)
+                                    .background(Panel)
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
@@ -648,7 +372,7 @@ fun GameDetailsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(customColors.surfaceContainer)
+                                    .background(Panel)
                                     .padding(16.dp)
                             ) {
                                 Row(
@@ -673,7 +397,7 @@ fun GameDetailsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(customColors.surfaceContainer)
+                                    .background(Panel)
                                     .padding(16.dp)
                             ) {
                                 Row(
@@ -699,7 +423,7 @@ fun GameDetailsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(customColors.surfaceContainer)
+                                    .background(Panel)
                                     .padding(16.dp)
                             ) {
                                 Text(
@@ -730,7 +454,7 @@ fun GameDetailsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(20.dp))
-                            .background(customColors.surfaceContainer)
+                            .background(Panel)
                             .padding(16.dp)
                     ) {
                         Row(
@@ -740,7 +464,7 @@ fun GameDetailsScreen(
                             Icon(
                                 imageVector = Icons.Default.Storage,
                                 contentDescription = null,
-                                tint = customColors.accent,
+                                tint = Color.White,
                                 modifier = Modifier.size(24.dp)
                             )
                             Column {
@@ -785,7 +509,7 @@ fun GameDetailsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(24.dp))
-                                .background(customColors.surfaceContainer)
+                                .background(Panel)
                                 .padding(18.dp)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -865,4 +589,24 @@ fun GameDetailsScreen(
             }
         }
     }
+    }
 }
+
+private val Panel = Color(0x40000000)
+
+/** The page's own shape while the game loads. */
+@Composable
+private fun DetailsSkeleton() {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        com.jinatra.wishplay.ui.components.Skeleton(Modifier.fillMaxWidth().height(230.dp), 26.dp)
+        com.jinatra.wishplay.ui.components.Skeleton(Modifier.fillMaxWidth(.7f).height(36.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(2) { com.jinatra.wishplay.ui.components.Skeleton(Modifier.weight(1f).height(110.dp), 22.dp) }
+        }
+        repeat(2) { com.jinatra.wishplay.ui.components.Skeleton(Modifier.fillMaxWidth().height(72.dp), 20.dp) }
+    }
+}
+
+private fun readable(date: String?): String = date?.let {
+    runCatching { LocalDate.parse(it).format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy")) }.getOrDefault(it)
+} ?: "Date TBA"

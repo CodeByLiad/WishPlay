@@ -12,9 +12,6 @@ sealed class Screen(val route: String) {
     object Free : Screen("free")
     object Updates : Screen("updates")
     object Settings : Screen("settings")
-    object Buy : Screen("buy/{gameId}") {
-        fun createRoute(gameId: String) = "buy/$gameId"
-    }
     data class Details(val gameId: String) : Screen("details/{gameId}") {
         companion object {
             fun createRoute(gameId: String) = "details/$gameId"
