@@ -138,11 +138,19 @@ fun StatsScreen(games: List<Game>, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Stepper(value: Int, label: String, onChange: (Int) -> Unit) {
+private fun Stepper(value: Int, label: String, onChange: (Int) -> Unit, ink: Color = Ink) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { onChange(-1) }, enabled = value > 0, modifier = Modifier.semantics { contentDescription = "One fewer: $label" }) { Text("−", fontSize = 24.sp) }
-        Text("$value", color = Ink, style = MaterialTheme.typography.headlineMedium)
-        TextButton(onClick = { onChange(1) }, modifier = Modifier.semantics { contentDescription = "One more: $label" }) { Text("+", fontSize = 24.sp) }
+        TextButton(onClick = { onChange(-1) }, enabled = value > 0, modifier = Modifier.semantics { contentDescription = "One fewer: $label" }) { Text("−", fontSize = 24.sp, color = ink.copy(alpha = if (value > 0) 1f else .3f)) }
+        Text("$value", color = ink, style = MaterialTheme.typography.headlineMedium)
+        TextButton(onClick = { onChange(1) }, modifier = Modifier.semantics { contentDescription = "One more: $label" }) { Text("+", fontSize = 24.sp, color = ink.copy(alpha = if (true) 1f else .3f)) }
+    }
+}
+
+@Composable
+private fun Choice(label: String, value: String, colour: Color, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(colour).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Text(label, color = Color.White, fontSize = 11.sp)
+        Text("$value  ▾", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -158,11 +166,20 @@ fun YoursCard(game: Game, update: ((Game) -> Game) -> Unit) {
         val status = if (delta > 0 && it.playStatus in listOf(PlayStatus.WISHLIST, PlayStatus.BACKLOG)) PlayStatus.PLAYED else it.playStatus
         it.copy(timesBeaten = times, playStatus = status)
     }
-    CardBox {
-        LineRow("Status: ${game.playStatus.label}", onClick = { panel = Panel.STATUS })
-        LineRow("Times beaten") { Stepper(game.timesBeaten, "times beaten", ::beat) }
-        LineRow("Play history and rating", onClick = { panel = Panel.HISTORY })
-        LineRow("Own it on: ${game.ownedOn.joinToString(", ").ifEmpty { "not yet" }}", onClick = { panel = Panel.OWNED })
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Choice("Status", game.playStatus.label, Color(0xFF5B3FA8), Modifier.weight(1f)) { panel = Panel.STATUS }
+            Choice("I own it on", game.ownedOn.joinToString(", ").ifEmpty { "Not yet" }, Color(0xFF0F6B4C), Modifier.weight(1f)) { panel = Panel.OWNED }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Times beaten", color = Color(0xFF14161C), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Stepper(game.timesBeaten, "times beaten", ::beat, ink = Color(0xFF14161C))
+        }
+        Text("Play history and rating  ›", color = Color(0xFF5B3FA8), fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth().clickable { panel = Panel.HISTORY }.padding(vertical = 10.dp))
     }
     val open = panel ?: return
     ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = Raised) {

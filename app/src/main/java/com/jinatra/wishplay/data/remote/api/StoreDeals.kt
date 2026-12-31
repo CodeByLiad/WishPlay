@@ -14,7 +14,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** One place to buy a game. [local] is true when the price is for the phone's own country. */
-data class StoreOffer(val store: String, val price: String, val amount: Double, val discount: Int, val url: String, val local: Boolean)
+data class StoreOffer(val store: String, val price: String, val amount: Double, val discount: Int, val url: String, val local: Boolean,
+    /** The price in US dollars, the only currency every shop can be compared in. */
+    val usd: Double? = null)
+
+/** A store trailer that plays inside the app. */
+data class Trailer(val url: String, val thumbnail: String?)
 
 data class Giveaway(
     val id: Int, val title: String, val store: String, val worth: String?,
@@ -58,13 +63,30 @@ class StoreDeals @Inject constructor(
 
     private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
 
+    private suspend fun steamPrice(appId: String, country: String) =
+        client.catalogJson("https://store.steampowered.com/api/appdetails?appids=$appId&cc=$country&filters=price_overview")
+            .optJSONObject(appId)?.optJSONObject("data")?.optJSONObject("price_overview")
+
     private suspend fun steamOffer(appId: String): StoreOffer? {
-        val price = client.catalogJson("https://store.steampowered.com/api/appdetails?appids=$appId&cc=${storeCountry(context)}&filters=price_overview")
-            .optJSONObject(appId)?.optJSONObject("data")?.optJSONObject("price_overview") ?: return null
+        val country = storeCountry(context)
+        val price = steamPrice(appId, country) ?: return null
+        val usd = if (country == "us") price else orNull { steamPrice(appId, "us") }
         return StoreOffer(
             "Steam", price.optString("final_formatted"), price.optInt("final") / 100.0,
-            price.optInt("discount_percent"), "https://store.steampowered.com/app/$appId/", local = true
+            price.optInt("discount_percent"), "https://store.steampowered.com/app/$appId/", local = true,
+            usd = usd?.let { it.optInt("final") / 100.0 }
         )
+    }
+
+    /** The store's own trailer, or null when Steam has none for this title. */
+    suspend fun trailer(game: Game): Trailer? = orNull {
+        val appId = steamAppId(game) ?: return@orNull null
+        val movies = client.catalogJson("https://store.steampowered.com/api/appdetails?appids=$appId&filters=movies")
+            .optJSONObject(appId)?.optJSONObject("data")?.optJSONArray("movies") ?: return@orNull null
+        val all = (0 until movies.length()).map(movies::getJSONObject)
+        val movie = all.firstOrNull { it.optBoolean("highlight") } ?: all.firstOrNull() ?: return@orNull null
+        val url = movie.optString("hls_h264").takeIf { it.startsWith("https://") } ?: return@orNull null
+        Trailer(url, movie.optString("thumbnail").takeIf { it.startsWith("https://") })
     }
 
     private suspend fun otherShops(appId: String): List<StoreOffer> {
@@ -82,7 +104,7 @@ class StoreDeals @Inject constructor(
             // CheapShark asks that buyers go through its redirect. The deal ID arrives already URL-encoded.
             StoreOffer(
                 name, "$" + String.format(Locale.US, "%.2f", amount), amount, deal.optString("savings").toDoubleOrNull()?.toInt() ?: 0,
-                "https://www.cheapshark.com/redirect?dealID=" + deal.optString("dealID"), local = false
+                "https://www.cheapshark.com/redirect?dealID=" + deal.optString("dealID"), local = false, usd = amount
             )
         }
     }

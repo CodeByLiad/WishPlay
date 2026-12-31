@@ -6,6 +6,7 @@ import com.jinatra.wishplay.data.local.prefs.UserPreferences
 import com.jinatra.wishplay.data.remote.api.Giveaway
 import com.jinatra.wishplay.data.remote.api.StoreDeals
 import com.jinatra.wishplay.data.remote.api.StoreOffer
+import com.jinatra.wishplay.data.remote.api.Trailer
 import com.jinatra.wishplay.data.repository.WishlistRepository
 import com.jinatra.wishplay.domain.model.Game
 import com.jinatra.wishplay.domain.model.PlayStatus
@@ -53,6 +54,10 @@ class StoreViewModel @Inject constructor(
     }
 
     fun loadOffers(game: Game) = load(_offers) { deals.offers(game) }
+    private val _trailer = MutableStateFlow(Loaded<Trailer>())
+    val trailer = _trailer.asStateFlow()
+    fun loadTrailer(game: Game) = load(_trailer) { listOfNotNull(deals.trailer(game)) }
+
     fun loadGiveaways() = load(_giveaways) { deals.giveaways() }
     fun loadSales() = load(_sales) { deals.steamSales(repository.wishlistGames.first()) }
 

@@ -10,7 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -19,6 +18,19 @@ import com.jinatra.wishplay.domain.model.GAME_STORES
 import com.jinatra.wishplay.domain.model.Game
 import com.jinatra.wishplay.domain.model.ReleaseStatus
 import com.jinatra.wishplay.ui.road.*
+
+private val STORE_HOSTS = mapOf(
+    "Steam" to "steampowered.com", "Epic Games" to "epicgames.com", "GOG" to "gog.com", "PlayStation" to "playstation.com",
+    "Xbox" to "xbox.com", "Nintendo" to "nintendo.", "Google Play" to "play.google.com", "App Store" to "apps.apple.com"
+)
+
+/** The game's own page in each store when a release source linked it, else a search there. */
+internal fun storeLinks(game: Game): List<Pair<String, String>> {
+    val known = game.releaseEvidence.values.flatten().map { it.url }.filter { it.startsWith("https://") }
+    return storePages(game).map { (store, search) ->
+        store to (known.firstOrNull { Uri.parse(it).host.orEmpty().contains(STORE_HOSTS.getValue(store)) } ?: search)
+    }
+}
 
 /** Store search pages for places that publish no price we can read. */
 private fun storePages(game: Game): List<Pair<String, String>> {
@@ -40,58 +52,12 @@ private fun storePages(game: Game): List<Pair<String, String>> {
 }
 
 @Composable
-fun BuyScreen(viewModel: StoreViewModel, gameId: String, onBack: () -> Unit) {
-    val game by remember(gameId) { viewModel.game(gameId) }.collectAsState(initial = null)
-    val offers by viewModel.offers.collectAsState()
-    val uri = LocalUriHandler.current
-    val current = game
-    LaunchedEffect(current?.id) { if (current != null && "PC" in current.platforms) viewModel.loadOffers(current) }
-
-    fun visit(store: String, url: String) {
-        val target = current ?: return
-        viewModel.remember(PendingVisit(free = false, title = target.title, store = store, gameId = target.id)) {
-            runCatching { uri.openUri(url) }
-        }
-    }
-
-    RoadPage(if (current?.status() == ReleaseStatus.OUT_NOW) "Best price" else "Where to buy", onBack) {
-        if (current == null) return@RoadPage
-        item { Text(current.title, color = Muted) }
-        val pc = "PC" in current.platforms
-        if (pc && offers.items == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        val found = offers.items.orEmpty().takeIf { pc }.orEmpty()
-        if (found.isNotEmpty()) {
-            item {
-                CardBox {
-                    found.forEach { offer ->
-                        LineRow(
-                            offer.store,
-                            note = if (offer.local) "Price in your country" + if (offer.discount > 0) " · ${offer.discount}% off" else ""
-                            else "US price" + if (offer.discount > 0) " · ${offer.discount}% off" else "",
-                            onClick = { visit(offer.store, offer.url) }
-                        ) { Text(offer.price + "  ›", color = Ink, fontWeight = FontWeight.Bold) }
-                    }
-                }
-            }
-            item { Text("Shop prices outside your country can differ at checkout. You pay on the store's page, never in WishPlay.", color = Muted, style = MaterialTheme.typography.bodySmall) }
-        } else if (pc && offers.items != null) {
-            item { Text(if (offers.failed) "Prices did not load. Check your connection, or open a store below." else "No price listed yet. Open a store below.", color = Muted) }
-            if (offers.failed) item { Pill("Try again", { viewModel.loadOffers(current) }, filled = false) }
-        }
-        val pages = storePages(current).filter { page -> found.none { it.store == page.first } }
-        if (pages.isNotEmpty()) item {
-            CardBox { pages.forEach { (store, url) -> LineRow(store, note = "Open the store to see the price", onClick = { visit(store, url) }) } }
-        }
-    }
-}
-
-@Composable
 fun DealsScreen(viewModel: StoreViewModel, onBack: () -> Unit, onOpenGame: (String) -> Unit) {
     val sales by viewModel.sales.collectAsState()
     LaunchedEffect(Unit) { viewModel.loadSales() }
     RoadPage("Deals on your games", onBack) {
         val items = sales.items
-        if (items == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        if (items == null) items(5) { com.jinatra.wishplay.ui.components.SkeletonRow() }
         else if (items.isEmpty()) item { Text(if (sales.failed) "Deals did not load. Check your connection." else "None of your Steam games is on sale today.", color = Muted) }
         else items(items, key = { it.first.id }) { (game, offer) ->
             GameLine(game, "${offer.discount}% off on Steam", { onOpenGame(game.id) }) { Text(offer.price, color = Ink, fontWeight = FontWeight.Bold) }

@@ -90,7 +90,7 @@ fun FreeScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
         )
     }) {
         if (items == null) {
-            item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            items(5) { com.jinatra.wishplay.ui.components.SkeletonRow() }
             return@RoadPage
         }
         if (items.isEmpty()) {

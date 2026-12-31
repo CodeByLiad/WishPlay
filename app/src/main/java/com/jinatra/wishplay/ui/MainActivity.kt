@@ -122,13 +122,11 @@ fun WishPlayApp(
                     (view.context as? android.app.Activity)?.window?.let { window ->
                         androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
                             isAppearanceLightStatusBars = light && !tinted
-                            isAppearanceLightNavigationBars = light && (!tinted || route == "details/{gameId}")
+                            isAppearanceLightNavigationBars = light && !tinted
                         }
                     }
                 }
-                // The game page is tinted at the top only; its body ends on the plain ground.
-                val bottom = if (route == "details/{gameId}") ground else top
-                background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to top, .5f to top, .5f to bottom, 1f to bottom))
+                background(top)
             }
             .safeDrawingPadding().imePadding(),
         navController = navController,
@@ -204,12 +202,6 @@ fun WishPlayApp(
             com.jinatra.wishplay.ui.store.FreeScreen(hiltViewModel(), onBack = { navController.popBackStack() })
         }
 
-        composable(Screen.Buy.route, arguments = listOf(navArgument("gameId") { type = NavType.StringType })) { entry ->
-            com.jinatra.wishplay.ui.store.BuyScreen(
-                hiltViewModel(), entry.arguments?.getString("gameId").orEmpty(), onBack = { navController.popBackStack() }
-            )
-        }
-
         composable(Screen.Updates.route) {
             com.jinatra.wishplay.ui.main.UpdatesScreen(onBack = { navController.popBackStack() }, onOpenGame = openGame)
         }
@@ -244,7 +236,7 @@ fun WishPlayApp(
             GameDetailsScreen(
                 viewModel = detailsViewModel,
                 onBack = { navController.popBackStack() },
-                onFindPrice = { navController.navigate(Screen.Buy.createRoute(it)) }
+                store = hiltViewModel()
             )
         }
 

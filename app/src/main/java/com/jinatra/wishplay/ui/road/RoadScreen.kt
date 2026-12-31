@@ -31,6 +31,7 @@ import com.jinatra.wishplay.domain.model.Game
 import com.jinatra.wishplay.domain.model.ReleaseStatus
 import com.jinatra.wishplay.ui.wishlist.WishlistViewModel
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -79,8 +80,15 @@ fun RoadScreen(
     val today = LocalDate.now()
     val (dated, unknown) = remember(state.games, today) { stopsFor(state.games, today) }
     val released = remember(state.games) { releasedStops(state.games) }
-    val stops = dated + unknown + released
+    var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("All") }
+    // A game out today counts as both; listing it twice would repeat a list key.
+    val stops = when (filter) {
+        "Upcoming" -> dated + unknown
+        "Released" -> released
+        else -> dated + unknown + released.filter { out -> dated.none { it.game.id == out.game.id } }
+    }
     val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
 
     // The header follows whichever stop sits closest to the upper third of the road.
     val focused by remember(stops) {
@@ -137,9 +145,12 @@ fun RoadScreen(
                     Pill("Add your first game", onAddGame, Modifier.fillMaxWidth())
                 }
             } else {
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+                    listOf("All", "Upcoming", "Released").forEach { Pill(it, { filter = it; scope.launch { list.scrollToItem(0) } }, filled = filter == it) }
+                }
                 LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp, bottom = 130.dp)) {
                     stops.forEach { stop ->
-                        if (stop.game.id == released.firstOrNull()?.game?.id) item {
+                        if (stop.released && stop == stops.first { it.released }) item {
                             Text("Ready to play", color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 20.dp, top = 28.dp))
                         }
                         if (stop.date != null && !stop.released) item {
@@ -151,7 +162,10 @@ fun RoadScreen(
                         } else item { Box(Modifier.fillMaxWidth().height(18.dp)) { RoadLine() } }
                         item(key = stop.game.id) { StopRow(stop, stop.game.id == focused?.game?.id) { onOpenGame(stop.game.id) } }
                     }
-                    if (dated.isEmpty() && unknown.isEmpty()) item {
+                    if (filter == "Released" && released.isEmpty()) item {
+                        Text("None of your games is out yet.", color = Color.White, modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
+                    }
+                    if (filter != "Released" && dated.isEmpty() && unknown.isEmpty()) item {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
                             Text("Nothing on the way. Add a game that is not out yet to start a countdown.", color = Color.White, modifier = Modifier.padding(bottom = 12.dp))
                             Pill("Find upcoming games", onAddGame, Modifier.fillMaxWidth())

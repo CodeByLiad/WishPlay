@@ -30,7 +30,7 @@ class ConsoleDiscoveryUiTest {
             compose.onNode(hasSetTextAction()).performTextInput("Astro Bot")
             compose.waitUntil(20000) { compose.onAllNodesWithText("ASTRO BOT").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("ASTRO BOT").performClick()
-            compose.waitUntil(20000) { compose.onAllNodesWithText("2024-09-06", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(20000) { compose.onAllNodesWithText("Sep 6, 2024", substring = true).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Back").performClick()
             compose.onNodeWithTag("Platform").performClick()
             compose.onNodeWithTag("option:All").performClick()
@@ -39,7 +39,7 @@ class ConsoleDiscoveryUiTest {
             compose.onNode(hasSetTextAction()).performTextReplacement("Mario Kart World")
             compose.waitUntil(20000) { compose.onAllNodesWithText("Mario Kart World", useUnmergedTree = false).fetchSemanticsNodes().size > 1 }
             compose.onAllNodesWithText("Mario Kart World").filter(!hasSetTextAction()).onFirst().performClick()
-            compose.waitUntil(20000) { compose.onAllNodesWithText("2025-06-05", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(20000) { compose.onAllNodesWithText("Jun 5, 2025", substring = true).fetchSemanticsNodes().isNotEmpty() }
         }
     }
 }
