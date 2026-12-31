@@ -1,9 +1,9 @@
 {
-  "versionCode": 15,
-  "versionName": "1.9.0",
-  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.9.0/WishPlay-1.9.0-Jinatra.apk",
-  "sha256": "8858097b163a6d65d2aca8e454cce0328868527c5934df7ca4d8f9f3c72cde40",
+  "versionCode": 16,
+  "versionName": "1.10.0",
+  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.10.0/WishPlay-1.10.0-Jinatra.apk",
+  "sha256": "21ffa6d1ff4b5b5c63cc08087bd686814e69371f6e4984aeb141bcede5055670",
   "minSupportedVersionCode": 1,
-  "releaseNotes": "New game page with trailer, days to go and the cheapest price. All, Upcoming and Released on home. Add your own game, and new loading placeholders.",
-  "publishedAt": "2026-12-31T18:30:25Z"
+  "releaseNotes": "Get it and My copy buttons on every game page, Open for games you own on Google Play, a shorter store list and a tidier layout.",
+  "publishedAt": "2026-12-31T23:28:21Z"
 }
