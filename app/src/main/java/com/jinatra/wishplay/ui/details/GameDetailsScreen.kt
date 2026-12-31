@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -100,6 +101,7 @@ fun GameDetailsScreen(
         }
     }
 
+    var sheet by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var showRemove by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val game = uiState.game
     if (game == null) {
@@ -141,9 +143,31 @@ fun GameDetailsScreen(
     val best = shown.items.orEmpty().filter { it.usd != null }.minByOrNull { it.usd!! }
     fun open(url: String) { runCatching { uriHandler.openUri(url) } }
     fun visit(name: String, url: String) {
-        // Only a saved game gets the "did you buy it?" question afterwards.
+        // Only a saved game gets the "did you get it?" question afterwards.
         if (game.inWishlist) store.remember(com.jinatra.wishplay.ui.store.PendingVisit(false, game.title, name, game.id)) { open(url) }
         else open(url)
+    }
+    val pages = if (game.isCustom) emptyList() else com.jinatra.wishplay.ui.store.storeLinks(game)
+    val stores = choices(shown.items.orEmpty(), pages, best)
+    // Where the player already has it decides what the big button does.
+    val onPlay = "Google Play" in game.ownedOn
+    val elsewhere = game.ownedOn.firstOrNull { it != "Disc or cartridge" }
+    val mainAction = when {
+        onPlay -> "▶  Open"
+        elsewhere != null -> "View in $elsewhere"
+        game.ownedOn.isEmpty() && stores.isNotEmpty() -> "Get it"
+        else -> null
+    }
+    fun main() {
+        when {
+            onPlay -> {
+                val launch = installedGame(context, game)
+                if (launch == null || runCatching { context.startActivity(launch) }.isFailure) sheet = "missing"
+            }
+            elsewhere != null -> open(stores.firstOrNull { it.store == elsewhere }?.url
+                ?: com.jinatra.wishplay.ui.store.storeSearch(elsewhere, game.title))
+            else -> sheet = "get"
+        }
     }
     com.jinatra.wishplay.ui.theme.OnColour {
     Scaffold(
@@ -152,12 +176,13 @@ fun GameDetailsScreen(
         contentColor = Color.White,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { paddingValues ->
+        Column(Modifier.fillMaxSize().padding(bottom = paddingValues.calculateBottomPadding())) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                // Inside the scroll, so the page reaches the bottom edge of the screen.
-                .padding(bottom = paddingValues.calculateBottomPadding() + 40.dp)
+                .padding(bottom = 24.dp)
         ) {
             TrailerHeader(game, tint, trailer, onBack = onBack, onAlert = viewModel::toggleAlert,
                 onShare = {
@@ -173,7 +198,7 @@ fun GameDetailsScreen(
                         ?: "https://www.youtube.com/results?search_query=${Uri.encode("${game.title} official trailer")}")
                 })
 
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(game.title, fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.Black, color = Color.White,
                     modifier = Modifier.padding(top = 8.dp))
                 Text(
@@ -182,85 +207,41 @@ fun GameDetailsScreen(
                     color = Color.White
                 )
                 uiState.error?.let { Text(it, color = Color.White, modifier = Modifier.clickable { viewModel.refresh() }) }
+                Spacer(Modifier.height(0.dp))
                 CountAndPrice(game, game.daysUntilRelease(), shown, best)
-                if (!game.inWishlist) com.jinatra.wishplay.ui.road.Pill(
-                    if (uiState.isUpdating) "Updating…" else "Add to wishlist",
-                    { viewModel.toggleWishlist() }, Modifier.fillMaxWidth()
-                )
-                Text("Where to get it", style = MaterialTheme.typography.headlineMedium, color = Color.White, modifier = Modifier.padding(top = 10.dp))
-                StoreBoard(shown, loading = hasPc && offers.items == null, best = best,
-                    pages = com.jinatra.wishplay.ui.store.storeLinks(game), onRetry = { store.loadOffers(game) }, onOpen = ::visit)
-                if (game.inWishlist) {
-                    Text("Your copy", style = MaterialTheme.typography.headlineMedium, color = Color.White, modifier = Modifier.padding(top = 10.dp))
-                    com.jinatra.wishplay.ui.library.YoursCard(game, viewModel::updateLibrary)
-                }
                 if (game.platforms.isNotEmpty()) Text("Release dates", style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White, modifier = Modifier.padding(top = 10.dp))
+                    color = Color.White, modifier = Modifier.padding(top = 24.dp))
             }
-            Spacer(Modifier.height(10.dp))
-
-            // 5. Platform switcher
-            if (game.platforms.size > 1) Dropdown(
-                label = "Platform",
-                value = uiState.selectedPlatform ?: "Choose",
-                options = game.platforms.keys.map { it to it },
-                isSelected = { it == uiState.selectedPlatform },
-                onPick = viewModel::selectPlatform,
-                modifier = Modifier.padding(horizontal = 20.dp)
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(Modifier.height(16.dp))
 
             if (game.platforms.isNotEmpty()) Column(
-                Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel).padding(horizontal = 16.dp, vertical = 6.dp)
+                Modifier.padding(horizontal = 24.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Panel).padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 game.platforms.forEach { (platform, date) ->
-                    Row(modifier = Modifier.fillMaxWidth().clickable { viewModel.selectPlatform(platform) }.padding(vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth().clickable { viewModel.selectPlatform(platform) }.padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(platform, modifier = Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.Bold)
                         Text(readable(date), color = Color.White)
                     }
-                    val evidence = game.releaseEvidence[platform].orEmpty()
-                    if (evidence.map { it.date }.distinct().size > 1) Text("Sources differ · linked store date shown above",
-                        style = MaterialTheme.typography.bodySmall, color = Color.White)
-                    evidence.forEach { source ->
-                        Text("${source.source}: ${readable(source.date)}  ›",
-                            style = MaterialTheme.typography.bodySmall, color = Color.White,
-                            modifier = Modifier.clickable { open(source.url) }.padding(vertical = 8.dp))
+                    // Sources are listed for the platform that was tapped, so the list stays short.
+                    if (platform == uiState.selectedPlatform) {
+                        val evidence = game.releaseEvidence[platform].orEmpty()
+                        if (evidence.map { it.date }.distinct().size > 1) Text("Sources differ · linked store date shown above",
+                            style = MaterialTheme.typography.bodySmall, color = Color.White)
+                        evidence.forEach { source ->
+                            Text("${source.source}: ${readable(source.date)}  ›",
+                                style = MaterialTheme.typography.bodySmall, color = Color.White,
+                                modifier = Modifier.clickable { open(source.url) }.padding(vertical = 8.dp))
+                        }
                     }
                 }
             }
-            // With one platform there is nothing to switch between.
-            if (game.platforms.size > 1) Dropdown(
-                label = "Platform",
-                value = uiState.selectedPlatform ?: "Choose",
-                options = game.platforms.keys.map { it to it },
-                isSelected = { it == uiState.selectedPlatform },
-                onPick = viewModel::selectPlatform,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
-                tint = Color(0xFF5B3FA8)
-            )
-            if (game.inWishlist) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Platforms to track", style = MaterialTheme.typography.headlineMedium)
-                    Text("Only selected platforms send reminders.", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Dropdown(
-                        label = "Remind me for",
-                        value = game.trackedPlatforms?.let { if (it.size > 2) "${it.size} selected" else it.joinToString(", ") } ?: "All platforms",
-                        options = listOf<Pair<String?, String>>(null to "All platforms") + game.platforms.keys.map { it to it },
-                        isSelected = { if (it == null) game.trackedPlatforms == null else game.trackedPlatforms?.contains(it) == true },
-                        onPick = viewModel::trackPlatforms,
-                        multi = true
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // 7. Notes Section for Custom Game
             if (game.isCustom) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
@@ -281,36 +262,26 @@ fun GameDetailsScreen(
                 }
                 Spacer(modifier = Modifier.height(24.dp))
             } else {
-                // 9. About Section
                 if (!game.about.isNullOrBlank()) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "About",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                    Fold("About") {
                         Text(
                             text = androidx.core.text.HtmlCompat.fromHtml(game.about, androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim(),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = Color.White
                         )
                     }
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
 
                 // 10. System Requirements Section
                 val activePlatform = uiState.selectedPlatform ?: "PC"
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = if (activePlatform == "PC") "System requirements" else "Requirements",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                Fold(if (activePlatform == "PC") "System requirements" else "Requirements") {
+                    if (game.platforms.size > 1) Dropdown(
+                        label = "Platform",
+                        value = uiState.selectedPlatform ?: "Choose",
+                        options = game.platforms.keys.map { it to it },
+                        isSelected = { it == uiState.selectedPlatform },
+                        onPick = viewModel::selectPlatform
                     )
 
                     when (activePlatform) {
@@ -333,7 +304,7 @@ fun GameDetailsScreen(
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(Panel)
                                     .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
                                 keys.forEach { k ->
                                     val v = when (k) {
@@ -345,11 +316,12 @@ fun GameDetailsScreen(
                                     }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        verticalAlignment = Alignment.Top
                                     ) {
                                         Text(
                                             text = k,
+                                            modifier = Modifier.width(40.dp),
                                             fontFamily = BodyFontFamily,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,
@@ -357,7 +329,7 @@ fun GameDetailsScreen(
                                         )
                                         Text(
                                             text = v ?: "Not provided by source",
-                                            modifier = Modifier.weight(1f).padding(start = 20.dp),
+                                            modifier = Modifier.weight(1f),
                                             fontFamily = BodyFontFamily,
                                             fontWeight = if (v != null) FontWeight.Medium else FontWeight.Normal,
                                             fontSize = 14.sp,
@@ -410,7 +382,7 @@ fun GameDetailsScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = "Check compatibility on the App Store",
+                                        text = "Check compatibility on the store page",
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -437,18 +409,9 @@ fun GameDetailsScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-                // 11. Space needed section
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "Space needed",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                Fold("Space needed") {
                     val size = uiState.selectedPlatform?.let { game.storageSizes[it] }
                     Box(
                         modifier = Modifier
@@ -459,7 +422,7 @@ fun GameDetailsScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Storage,
@@ -489,7 +452,7 @@ fun GameDetailsScreen(
                 if (activePlatform == "PC" && game.price != null) {
                     Spacer(modifier = Modifier.height(24.dp))
                     Column(
-                        modifier = Modifier.padding(horizontal = 20.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
@@ -510,7 +473,7 @@ fun GameDetailsScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(24.dp))
                                 .background(Panel)
-                                .padding(18.dp)
+                                .padding(16.dp)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Row(
@@ -574,21 +537,53 @@ fun GameDetailsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
-
-            // 13. Remove Game Button
-            if (game.inWishlist) Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                ExpressiveButton(
-                    onClick = { showRemove = true },
-                    enabled = !uiState.isUpdating,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = ButtonStyle.DANGER,
-                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
-                    text = "Remove from wishlist"
-                )
-            }
+        }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
+            .background(Brush.verticalGradient(listOf(Color.Transparent, tint))))
+        }
+        DetailsBar(tint,
+            left = when { game.inWishlist -> "My copy"; uiState.isUpdating -> "Updating…"; else -> "Add to wishlist" },
+            onLeft = { if (game.inWishlist) sheet = "copy" else viewModel.toggleWishlist() },
+            main = mainAction, onMain = ::main)
         }
     }
+    }
+    // Outside the page's colour theme, so the popups look like the rest of the app.
+    when (sheet) {
+        "get" -> DetailsSheet({ sheet = null }) {
+            StoreChooser(game.title, shown, loading = hasPc && offers.items == null, stores = stores,
+                onRetry = { store.loadOffers(game) }, onOpen = { sheet = null; visit(it.store, it.url) })
+            if (game.inWishlist) Text("I already have it  ›", color = com.jinatra.wishplay.ui.road.Ink, fontWeight = FontWeight.Bold,
+                modifier = Modifier.fillMaxWidth().clickable { sheet = "copy" }.padding(vertical = 12.dp))
+        }
+        "missing" -> DetailsSheet({ sheet = null }) {
+            Text("Not on this phone", color = com.jinatra.wishplay.ui.road.Ink, style = MaterialTheme.typography.headlineMedium)
+            Text("You own ${game.title} on Google Play, but it is not installed here.", color = com.jinatra.wishplay.ui.road.Ink)
+            com.jinatra.wishplay.ui.road.Pill("Download from Google Play", { sheet = null; open(playPage(game)) }, Modifier.fillMaxWidth())
+        }
+        "copy" -> if (game.inWishlist) DetailsSheet({ sheet = null }) {
+            Text("Your copy", color = com.jinatra.wishplay.ui.road.Ink, style = MaterialTheme.typography.headlineMedium)
+            com.jinatra.wishplay.ui.library.YoursCard(game, viewModel::updateLibrary)
+            if (game.platforms.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(8.dp)) {
+                Dropdown(
+                    label = "Remind me for",
+                    value = game.trackedPlatforms?.let { if (it.size > 2) "${it.size} selected" else it.joinToString(", ") } ?: "All platforms",
+                    options = listOf<Pair<String?, String>>(null to "All platforms") + game.platforms.keys.map { it to it },
+                    isSelected = { if (it == null) game.trackedPlatforms == null else game.trackedPlatforms?.contains(it) == true },
+                    onPick = viewModel::trackPlatforms,
+                    multi = true
+                )
+                Text("Only selected platforms send reminders.", style = MaterialTheme.typography.bodySmall,
+                    color = com.jinatra.wishplay.ui.road.Muted,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            com.jinatra.wishplay.ui.road.Pill("Remove from wishlist", { if (!uiState.isUpdating) { sheet = null; showRemove = true } },
+                Modifier.fillMaxWidth().heightIn(min = 56.dp), danger = true)
+        }
     }
 }
 
@@ -597,10 +592,10 @@ private val Panel = Color(0x40000000)
 /** The page's own shape while the game loads. */
 @Composable
 private fun DetailsSkeleton() {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         com.jinatra.wishplay.ui.components.Skeleton(Modifier.fillMaxWidth().height(230.dp), 26.dp)
         com.jinatra.wishplay.ui.components.Skeleton(Modifier.fillMaxWidth(.7f).height(36.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             repeat(2) { com.jinatra.wishplay.ui.components.Skeleton(Modifier.weight(1f).height(110.dp), 22.dp) }
         }
         repeat(2) { com.jinatra.wishplay.ui.components.Skeleton(Modifier.fillMaxWidth().height(72.dp), 20.dp) }

@@ -47,10 +47,10 @@ class SearchAndPermissionUiTest {
             instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
             screenshot("one-piece-live-results")
             compose.onNodeWithText("ONE PIECE Bounty Rush").performClick()
-            compose.waitUntil(15000) { compose.onAllNodesWithText(if (previouslySaved) "Remove from wishlist" else "Add to wishlist").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(15000) { compose.onAllNodesWithText(if (previouslySaved) "My copy" else "Add to wishlist").fetchSemanticsNodes().isNotEmpty() }
             screenshot("one-piece-live-details")
             if (!previouslySaved) {
-                compose.onAllNodesWithText("Add to wishlist").onFirst().performScrollTo().performClick()
+                compose.onAllNodesWithText("Add to wishlist").onFirst().performClick()
                 compose.waitUntil(5000) { runBlocking { repository.observeGameById(gameId).first()?.inWishlist == true } }
             }
         } } finally { if (!previouslySaved) runBlocking { repository.removeGameFromWishlist(gameId) } }

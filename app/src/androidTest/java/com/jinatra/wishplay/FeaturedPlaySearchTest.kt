@@ -36,7 +36,8 @@ class FeaturedPlaySearchTest {
         records.put(featured("com.example.featured", "Racing League", "GAME_RACING"))
         val games = GooglePlayCatalog(OkHttpClient()).parseSearch(payload(records), "racing-league")
         assertEquals("Racing League", games.first().title)
-        assertEquals(40, games.size)
+        // The page parser keeps every record; search() applies the limit after merging its two pages.
+        assertEquals(46, games.size)
     }
 
     @Test fun featuredNonGamesAreNotMisclassifiedAsGames() {
@@ -98,7 +99,7 @@ class FeaturedPlaySearchTest {
                 compose.waitUntil(10000) { compose.onAllNodesWithText("Rooster Games", substring = true).fetchSemanticsNodes().isNotEmpty() }
                 screenshot("details")
                 if (!saved) {
-                    compose.onAllNodesWithText("Add to wishlist").onFirst().performScrollTo().performClick()
+                    compose.onAllNodesWithText("Add to wishlist").onFirst().performClick()
                     compose.waitUntil(5000) { runBlocking { repository.observeGameById(id).first()?.inWishlist == true } }
                 }
             }

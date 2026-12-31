@@ -44,7 +44,7 @@ enum class PlayStatus(val label: String) {
 /** Places a copy of a game can live. */
 val GAME_STORES = listOf(
     "Steam", "Epic Games", "GOG", "itch.io", "PlayStation", "Xbox", "Nintendo",
-    "Google Play", "App Store", "Disc or cartridge"
+    "Google Play", "Disc or cartridge"
 )
 
 enum class SortOption(val id: String, val title: String, val subtitle: String) {

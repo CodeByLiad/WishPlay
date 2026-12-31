@@ -216,7 +216,7 @@ fun YoursCard(game: Game, update: ((Game) -> Game) -> Unit) {
                 }
                 Panel.OWNED -> {
                     Text("Where you own it", color = Ink, style = MaterialTheme.typography.headlineMedium)
-                    GAME_STORES.forEach { store ->
+                    (GAME_STORES + (game.ownedOn - GAME_STORES.toSet())).forEach { store ->
                         SwitchRow(store, store in game.ownedOn, { on -> update { it.copy(ownedOn = if (on) it.ownedOn + store else it.ownedOn - store) } })
                     }
                     Pill("Done", { panel = null }, Modifier.fillMaxWidth().padding(top = 10.dp))

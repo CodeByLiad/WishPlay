@@ -62,8 +62,10 @@ class ExpressiveDesignRegressionTest {
             val intent = android.content.Intent(context, MainActivity::class.java).putExtra("extra_game_id", id)
             ActivityScenario.launch<MainActivity>(intent).use {
                 compose.waitUntil(20000) { compose.onAllNodesWithText("System requirements").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("System requirements").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
                 compose.onNodeWithText("Minimum").performScrollTo().performClick()
                 compose.onNodeWithText("Windows 7 64-bit SP1").assertExists()
+                compose.onNodeWithText("Space needed").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
                 compose.onNodeWithText("25 GB available space").performScrollTo()
                 screenshot("requirements-minimum")
                 compose.onNodeWithText("Recommended").performScrollTo().performClick()
