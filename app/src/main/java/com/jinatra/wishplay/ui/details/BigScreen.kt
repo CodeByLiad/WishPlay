@@ -127,7 +127,7 @@ private fun TrailerPlayer(url: String, modifier: Modifier, onError: () -> Unit) 
 /** Days left and the best price, side by side. */
 @Composable
 fun CountAndPrice(game: Game, days: Int?, offers: Loaded<StoreOffer>, best: StoreOffer?) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(16.dp)) {
             val big = when {
                 days != null && days > 0 -> "$days"
@@ -154,50 +154,9 @@ fun CountAndPrice(game: Game, days: Int?, offers: Loaded<StoreOffer>, best: Stor
             } else {
                 val price = best?.price ?: "See stores"
                 Text(price, color = OnGold, fontWeight = FontWeight.Black, fontSize = if (price.length <= 7) 36.sp else 24.sp, lineHeight = 50.sp, maxLines = 1)
-                Text(best?.let { "cheapest, at ${it.store}" } ?: if (offers.failed) "Prices did not load" else "No price to compare yet",
+                Text(best?.let { if (it.amount == 0.0) "free to play, on ${it.store}" else "cheapest, at ${it.store}" } ?: if (offers.failed) "Prices did not load" else "No price to compare yet",
                     color = OnGold, fontWeight = FontWeight.Bold)
             }
         }
-    }
-}
-
-/** Priced shops first with the cheapest on top, then the stores that publish no price. */
-@Composable
-fun StoreBoard(offers: Loaded<StoreOffer>, loading: Boolean, best: StoreOffer?, pages: List<Pair<String, String>>, onRetry: () -> Unit, onOpen: (String, String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (loading) repeat(2) { Skeleton(Modifier.fillMaxWidth().height(72.dp), 20.dp) }
-        if (best != null) Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Gold)
-                .clickable(role = Role.Button) { onOpen(best.store, best.url) }.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(best.price, color = OnGold, fontWeight = FontWeight.Black, fontSize = 26.sp)
-                Text("Cheapest: ${best.store}" + if (best.discount > 0) ", ${best.discount}% off" else "", color = OnGold)
-            }
-            Text("Get it", color = Color.White, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(CircleShape).background(OnGold).padding(horizontal = 20.dp, vertical = 12.dp))
-        }
-        val priced = offers.items.orEmpty().filter { it != best }.map { Triple(it.store, it.price, it.url) }
-        val rest = pages.filter { page -> offers.items.orEmpty().none { it.store == page.first } }.map { Triple(it.first, null as String?, it.second) }
-        (priced + rest).chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { (store, price, url) ->
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Color(0x26FFFFFF))
-                            .clickable(role = Role.Button) { onOpen(store, url) }.padding(14.dp),
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        if (price != null) Text(price, color = Color.White, fontWeight = FontWeight.Black, fontSize = 22.sp)
-                        Text(store, color = Color.White, fontWeight = FontWeight.Bold)
-                        if (price == null) Text("See price", color = Color.White, fontSize = 13.sp)
-                    }
-                }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-        if (offers.failed) Pill("Try prices again", onRetry, filled = false)
-        if (offers.items.orEmpty().any { it.local }) Text(
-            "Steam shows your country's price. Shops are compared in US dollars.", color = Color.White, fontSize = 12.sp)
     }
 }

@@ -67,9 +67,16 @@ class StoreDeals @Inject constructor(
         client.catalogJson("https://store.steampowered.com/api/appdetails?appids=$appId&cc=$country&filters=price_overview")
             .optJSONObject(appId)?.optJSONObject("data")?.optJSONObject("price_overview")
 
+    /** A free-to-play game has no price on Steam, only a flag. */
+    private suspend fun freeOffer(appId: String): StoreOffer? {
+        val free = client.catalogJson("https://store.steampowered.com/api/appdetails?appids=$appId&filters=basic")
+            .optJSONObject(appId)?.optJSONObject("data")?.optBoolean("is_free") == true
+        return if (!free) null else StoreOffer("Steam", "Free", 0.0, 0, "https://store.steampowered.com/app/$appId/", local = false, usd = 0.0)
+    }
+
     private suspend fun steamOffer(appId: String): StoreOffer? {
         val country = storeCountry(context)
-        val price = steamPrice(appId, country) ?: return null
+        val price = steamPrice(appId, country) ?: return freeOffer(appId)
         val usd = if (country == "us") price else orNull { steamPrice(appId, "us") }
         return StoreOffer(
             "Steam", price.optString("final_formatted"), price.optInt("final") / 100.0,

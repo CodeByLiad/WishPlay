@@ -73,10 +73,11 @@ class AppUiRegressionTest {
         val intent = Intent(context, MainActivity::class.java).putExtra("extra_game_id", game.id)
         try {
             ActivityScenario.launch<MainActivity>(intent).use {
-                compose.waitUntil(20000) { compose.onAllNodesWithText("Platforms to track").fetchSemanticsNodes().isNotEmpty() }
+                compose.waitUntil(20000) { compose.onAllNodesWithText("My copy").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("My copy").performClick()
                 compose.onNodeWithText("Remove from wishlist").performScrollTo().performClick()
                 compose.onNodeWithText("Remove").performClick()
-                compose.waitUntil(10000) { compose.onAllNodesWithText("Platforms to track").fetchSemanticsNodes().isEmpty() &&
+                compose.waitUntil(10000) { compose.onAllNodesWithText("My copy").fetchSemanticsNodes().isEmpty() &&
                     compose.onAllNodesWithText("Add a game").fetchSemanticsNodes().isNotEmpty() }
             }
         } finally { runBlocking { repository.removeGameFromWishlist(game.id) } }
@@ -97,7 +98,8 @@ class AppUiRegressionTest {
         val intent = Intent(context, MainActivity::class.java).putExtra("extra_game_id", game.id)
         try {
             ActivityScenario.launch<MainActivity>(intent).use {
-                compose.waitUntil(20000) { compose.onAllNodesWithText("Platforms to track").fetchSemanticsNodes().isNotEmpty() }
+                compose.waitUntil(20000) { compose.onAllNodesWithText("My copy").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("My copy").performClick()
                 compose.onNodeWithTag("Remind me for").performScrollTo().performClick()
                 compose.onNodeWithTag("option:PC").performClick()
                 compose.waitUntil(5000) { runBlocking { repository.observeGameById(game.id).first()?.trackedPlatforms == setOf("PC") &&
@@ -109,7 +111,8 @@ class AppUiRegressionTest {
                 screenshot("platform-preferences")
             }
             ActivityScenario.launch<MainActivity>(intent).use {
-                compose.waitUntil(20000) { compose.onAllNodesWithText("Platforms to track").fetchSemanticsNodes().isNotEmpty() }
+                compose.waitUntil(20000) { compose.onAllNodesWithText("My copy").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("My copy").performClick()
                 compose.onNodeWithText("Remind me for: PC, PS5").assertExists()
             }
         } finally { runBlocking { repository.removeGameFromWishlist(game.id) } }

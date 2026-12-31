@@ -59,14 +59,16 @@ class UxFlowRegressionTest {
                 compose.onNodeWithText("My games").performClick()
                 compose.waitUntil(5000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
                 compose.onAllNodesWithText(title).onFirst().performClick()
-                compose.waitUntil(15000) { compose.onAllNodesWithText("Remove from wishlist").fetchSemanticsNodes().isNotEmpty() }
+                compose.waitUntil(15000) { compose.onAllNodesWithText("My copy").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("My copy").performClick()
                 compose.onNodeWithText("Remove from wishlist").performScrollTo().performClick()
                 compose.onNodeWithText("Remove from wishlist?").assertIsDisplayed()
                 compose.onNodeWithText("Keep game").performClick()
+                compose.onNodeWithText("My copy").performClick()
                 compose.onNodeWithText("Remove from wishlist").performScrollTo().performClick()
                 compose.onNodeWithText("Remove", substring = false).performClick()
                 // The page closes itself, back to My games, without the removed title.
-                compose.waitUntil(5000) { compose.onAllNodesWithText("Remove from wishlist").fetchSemanticsNodes().isEmpty() &&
+                compose.waitUntil(5000) { compose.onAllNodesWithText("My copy").fetchSemanticsNodes().isEmpty() &&
                     compose.onAllNodesWithText(title).fetchSemanticsNodes().isEmpty() }
             }
         } finally {

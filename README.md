@@ -14,7 +14,7 @@ WishPlay is an offline-first native Android game wishlist and release tracking a
 
 ## Download
 
-[Download WishPlay 1.9.0 for Android](https://github.com/CodeByLiad/WishPlay/releases/download/v1.9.0/WishPlay-1.9.0-Jinatra.apk) · [Release notes and checksum](https://github.com/CodeByLiad/WishPlay/releases/tag/v1.9.0)
+[Download WishPlay 1.10.0 for Android](https://github.com/CodeByLiad/WishPlay/releases/download/v1.10.0/WishPlay-1.10.0-Jinatra.apk) · [Release notes and checksum](https://github.com/CodeByLiad/WishPlay/releases/tag/v1.10.0)
 
 Requires Android 8.0 or later. Every feature is free. Optional bKash donations: **01978900129**.
 
