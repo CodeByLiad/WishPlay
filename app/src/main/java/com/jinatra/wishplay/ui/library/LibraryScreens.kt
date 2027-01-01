@@ -61,16 +61,25 @@ fun MyGamesScreen(
 ) {
     var grid by rememberSaveable { mutableStateOf(true) }
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
-    val shown = games.filter { filter == null || it.playStatus.name == filter }.sortedBy { it.orderIndex }
+    var query by rememberSaveable { mutableStateOf("") }
+    var picked by rememberSaveable { mutableStateOf("") }
+    val platforms = games.flatMap { it.platforms.keys }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+    // A platform that no saved game has any more stops filtering.
+    val chosen = picked.split('\n').filter { it in platforms }
+    val shown = games.filter { game ->
+        (filter == null || game.playStatus.name == filter) &&
+            (chosen.isEmpty() || game.platforms.keys.any { it in chosen }) &&
+            game.title.contains(query.trim(), ignoreCase = true)
+    }.sortedBy { it.orderIndex }
 
     RoadPage("My games", onBack, action = {
         androidx.compose.material3.FilledIconButton(onClick = { grid = !grid }, modifier = Modifier.size(48.dp)) {
             Icon(if (grid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
                 contentDescription = if (grid) "List view" else "Grid view")
         }
-    }, floating = { Pill("Add a game", onAddGame) }) {
+    }, floating = { Pill("Add a game", onAddGame) }, side = 24.dp, gap = 16.dp) {
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 SummaryCard(onSale?.toString() ?: "–", "on sale now", Color(0xFF0F6B4C), onDeals, Modifier.weight(1f))
                 val beaten = games.count { it.timesBeaten > 0 }
                 SummaryCard("$beaten", if (beaten == 1) "game beaten" else "games beaten", Color(0xFF5B3FA8), onStats, Modifier.weight(1f))
@@ -79,19 +88,47 @@ fun MyGamesScreen(
         item {
             val statuses = listOf<Pair<String?, String>>(null to "All ${games.size}") +
                 PlayStatus.entries.map { status -> status.name to "${status.label} ${games.count { it.playStatus == status }}" }
-            Dropdown(
-                label = "Show",
-                value = statuses.first { it.first == filter }.second,
-                options = statuses,
-                isSelected = { it == filter },
-                onPick = { filter = it }
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                TextField(
+                    value = query, onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.extraLarge,
+                    placeholder = { Text("Search my games") },
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    trailingIcon = if (query.isEmpty()) null else {
+                        { IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear search") } }
+                    },
+                    colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Dropdown(
+                        label = "Show",
+                        value = statuses.first { it.first == filter }.second,
+                        options = statuses,
+                        isSelected = { it == filter },
+                        onPick = { filter = it },
+                        modifier = Modifier.weight(1f),
+                        tint = Color(0xFF26262E)
+                    )
+                    Dropdown(
+                        label = "Platform",
+                        value = when (chosen.size) { 0 -> "All"; 1 -> chosen[0]; else -> "${chosen.size} selected" },
+                        options = listOf<Pair<String?, String>>(null to "All") + platforms.map { it to it },
+                        isSelected = { if (it == null) chosen.isEmpty() else it in chosen },
+                        onPick = { pick ->
+                            picked = if (pick == null) "" else (if (pick in chosen) chosen - pick else chosen + pick).joinToString("\n")
+                        },
+                        modifier = Modifier.weight(1f),
+                        multi = true,
+                        tint = Color(0xFF26262E)
+                    )
+                }
+            }
         }
         if (shown.isEmpty()) item {
-            Text(if (games.isEmpty()) "No games yet. Add the first one." else "No games with this status yet.", color = Muted, modifier = Modifier.padding(vertical = 40.dp))
+            Text(if (games.isEmpty()) "No games yet. Add the first one." else "No games match your search and filters.", color = Muted, modifier = Modifier.padding(vertical = 40.dp))
         } else if (grid) {
             items(shown.chunked(3)) { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     row.forEach { game ->
                         Column(Modifier.weight(1f).clickable(role = Role.Button) { onOpenGame(game.id) }) {
                             Cover(game, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)))
