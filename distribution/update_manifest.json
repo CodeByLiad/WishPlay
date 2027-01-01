@@ -1,9 +1,9 @@
 {
-  "versionCode": 16,
-  "versionName": "1.10.0",
-  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.10.0/WishPlay-1.10.0-Jinatra.apk",
-  "sha256": "21ffa6d1ff4b5b5c63cc08087bd686814e69371f6e4984aeb141bcede5055670",
+  "versionCode": 17,
+  "versionName": "1.11.0",
+  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.11.0/WishPlay-1.11.0-Jinatra.apk",
+  "sha256": "89a4b81ead8bf1367423ac261625d19060ac2e38ec32bd6e453dd603b6e61e25",
   "minSupportedVersionCode": 1,
-  "releaseNotes": "Get it and My copy buttons on every game page, Open for games you own on Google Play, a shorter store list and a tidier layout.",
-  "publishedAt": "2026-12-31T23:28:21Z"
+  "releaseNotes": "Search your games and filter them by platform on My games.",
+  "publishedAt": "2027-01-01T09:48:35Z"
 }
