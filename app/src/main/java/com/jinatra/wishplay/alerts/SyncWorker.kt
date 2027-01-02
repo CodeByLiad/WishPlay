@@ -43,7 +43,8 @@ class SyncWorker(
         val syncRepo = entryPoint?.syncRepository() ?: return Result.failure()
         return try {
             val syncResult = syncRepo.syncWishlist()
-            if (syncResult.isSuccess) {
+            // Signed out since this was queued: there is nothing to retry.
+            if (syncResult.isSuccess || syncResult.exceptionOrNull() is IllegalStateException) {
                 Result.success()
             } else {
                 Result.retry()
@@ -78,7 +79,9 @@ class SyncWorker(
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
 
+            // The short wait lets several quick edits travel together.
             val request = OneTimeWorkRequestBuilder<SyncWorker>()
+                .setInitialDelay(10, TimeUnit.SECONDS)
                 .setConstraints(constraints)
                 .build()
 

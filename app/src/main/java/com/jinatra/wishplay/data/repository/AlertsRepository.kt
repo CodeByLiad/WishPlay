@@ -176,6 +176,7 @@ class AlertsRepository @Inject constructor(
             context = context,
             gameId = gameId,
             gameTitle = updatedEntity.title,
+            headline = "was delayed",
             oldDate = oldDate,
             newDate = newDate
         )

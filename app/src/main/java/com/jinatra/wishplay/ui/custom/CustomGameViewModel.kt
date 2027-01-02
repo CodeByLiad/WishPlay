@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -36,8 +37,12 @@ data class CustomGameUiState(
 @HiltViewModel
 class CustomGameViewModel @Inject constructor(
     private val wishlistRepository: WishlistRepository,
-    private val userPreferences: UserPreferences
+    private val userPreferences: UserPreferences,
+    savedState: androidx.lifecycle.SavedStateHandle
 ) : ViewModel() {
+    /** Set when an existing custom game is being changed. */
+    private val editingId: String? = savedState.get<String>("gameId")
+    val isEditing = editingId != null
 
     private val _title = MutableStateFlow("")
     private val _titleError = MutableStateFlow(false)
@@ -84,6 +89,22 @@ class CustomGameViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = CustomGameUiState()
     )
+
+    init {
+        editingId?.let { id ->
+            viewModelScope.launch {
+                val game = wishlistRepository.observeGameById(id).first() ?: return@launch
+                _title.value = game.title
+                _platforms.value = game.platforms.keys
+                _notes.value = game.customNotes.orEmpty()
+                val dates = game.platforms.values.distinct()
+                _separateDates.value = dates.size > 1
+                _platformDates.value = game.platforms.mapNotNull { (name, date) -> date?.let { name to it } }.toMap()
+                _date.value = dates.singleOrNull()
+                _isTba.value = dates.size == 1 && dates.single() == null
+            }
+        }
+    }
 
     fun onTitleChange(newTitle: String) {
         _title.value = newTitle
@@ -158,11 +179,13 @@ class CustomGameViewModel @Inject constructor(
         _saving.value = true
         viewModelScope.launch {
             try {
-            val result = wishlistRepository.addCustomGame(
+            val notes = _notes.value.trim().ifEmpty { null }
+            val result = if (editingId != null) wishlistRepository.updateCustomGame(editingId, titleText, notes, dates)
+            else wishlistRepository.addCustomGame(
                 title = titleText,
                 platforms = _platforms.value.toList(),
                 date = if (_isTba.value) null else _date.value,
-                notes = _notes.value.trim().ifEmpty { null },
+                notes = notes,
                 platformDates = dates
             )
 

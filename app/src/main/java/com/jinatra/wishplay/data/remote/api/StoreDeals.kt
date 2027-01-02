@@ -5,18 +5,35 @@ import android.telephony.TelephonyManager
 import com.jinatra.wishplay.domain.model.Game
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.net.URLEncoder
+import java.time.LocalDate
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /** One place to buy a game. [local] is true when the price is for the phone's own country. */
 data class StoreOffer(val store: String, val price: String, val amount: Double, val discount: Int, val url: String, val local: Boolean,
     /** The price in US dollars, the only currency every shop can be compared in. */
-    val usd: Double? = null)
+    val usd: Double? = null,
+    val currency: String = "USD",
+    /** The normal price, while the offer is discounted. */
+    val was: String? = null)
+
+/** The price to watch. Where Steam sells in dollars, that is the cheapest shop of all; elsewhere the
+ *  shops cannot be compared with the local price, so it is Steam's. */
+fun bestPrice(offers: List<StoreOffer>): com.jinatra.wishplay.domain.model.GamePrice? {
+    val local = offers.firstOrNull { it.local && it.amount > 0 }
+    val pick = if (local != null && local.currency != "USD") local
+        else offers.filter { it.usd != null && it.usd > 0 }.minByOrNull { it.usd!! } ?: local
+    return pick?.let { com.jinatra.wishplay.domain.model.GamePrice(it.store, it.price, it.was, it.amount, it.currency) }
+}
 
 /** A store trailer that plays inside the app. */
 data class Trailer(val url: String, val thumbnail: String?)
@@ -32,6 +49,53 @@ data class Giveaway(
 }
 
 private val LIMITED_PLAY = Regex("free[ -]weekend|play (it )?(for )?free (until|for|this)|free[ -]to[ -]try|free trial", RegexOption.IGNORE_CASE)
+
+internal fun parseGiveaways(text: String): List<Giveaway> {
+    val list = JSONArray(text)
+    return (0 until list.length()).map(list::getJSONObject).mapNotNull { item ->
+        val url = item.optString("open_giveaway_url")
+        if (!url.startsWith("https://")) return@mapNotNull null
+        val platforms = item.optString("platforms")
+        val store = listOf("Epic" to "Epic Games", "Steam" to "Steam", "GOG" to "GOG", "Itch" to "itch.io",
+            "Android" to "Google Play", "iOS" to "App Store", "Playstation" to "PlayStation", "Xbox" to "Xbox", "Switch" to "Nintendo")
+            .firstOrNull { platforms.contains(it.first, ignoreCase = true) }?.second ?: platforms.substringBefore(",").trim()
+        Giveaway(
+            item.optInt("id"), item.optString("title").removeSuffix(" Giveaway").replace(Regex("""\s*\((Epic Games|Steam|GOG|itch\.io|IndieGala)\)$"""), ""), store,
+            item.optString("worth").takeIf { it.startsWith("$") },
+            item.optString("end_date").take(10).takeIf { it.length == 10 && it[4] == '-' },
+            item.optString("image").takeIf { it.startsWith("https://") }, url,
+            limited = LIMITED_PLAY.containsMatchIn(item.optString("title") + " " + item.optString("description"))
+        )
+    }
+}
+
+/** Only offers running now at no cost; upcoming ones and ordinary discounts are left out. */
+internal fun parseEpicFree(text: String): List<Giveaway> {
+    val list = JSONObject(text).getJSONObject("data").getJSONObject("Catalog").getJSONObject("searchStore").getJSONArray("elements")
+    return (0 until list.length()).map(list::getJSONObject).mapNotNull { game ->
+        val price = game.optJSONObject("price")?.optJSONObject("totalPrice") ?: return@mapNotNull null
+        if (price.optInt("discountPrice", -1) != 0) return@mapNotNull null
+        val current = game.optJSONObject("promotions")?.optJSONArray("promotionalOffers")?.optJSONObject(0)
+            ?.optJSONArray("promotionalOffers") ?: return@mapNotNull null
+        // Epic writes the share of the price still to pay, so 0 means free.
+        val offer = (0 until current.length()).map(current::getJSONObject)
+            .firstOrNull { it.optJSONObject("discountSetting")?.optInt("discountPercentage", -1) == 0 } ?: return@mapNotNull null
+        val slug = listOfNotNull(
+            game.optJSONArray("offerMappings")?.optJSONObject(0)?.optString("pageSlug"),
+            game.optString("productSlug").removeSuffix("/home")
+        ).firstOrNull { it.isNotBlank() && it != "null" && it != "[]" }
+        val images = game.optJSONArray("keyImages")?.let { all -> (0 until all.length()).map(all::getJSONObject) }.orEmpty()
+        val worth = price.optInt("originalPrice")
+        Giveaway(
+            game.optString("id").hashCode(), game.optString("title"), "Epic Games",
+            if (worth > 0) "$" + String.format(Locale.US, "%.2f", worth / 100.0) else null,
+            offer.optString("endDate").take(10).takeIf { it.length == 10 },
+            (images.firstOrNull { it.optString("type") == "OfferImageWide" } ?: images.firstOrNull())
+                ?.optString("url")?.takeIf { it.startsWith("https://") },
+            if (slug == null) "https://store.epicgames.com/en-US/free-games" else "https://store.epicgames.com/en-US/p/$slug"
+        )
+    }
+}
 
 /** The phone's country for store prices: SIM or network first, because many phones keep an en-US locale. */
 fun storeCountry(context: Context): String {
@@ -81,7 +145,9 @@ class StoreDeals @Inject constructor(
         return StoreOffer(
             "Steam", price.optString("final_formatted"), price.optInt("final") / 100.0,
             price.optInt("discount_percent"), "https://store.steampowered.com/app/$appId/", local = true,
-            usd = usd?.let { it.optInt("final") / 100.0 }
+            usd = usd?.let { it.optInt("final") / 100.0 },
+            currency = price.optString("currency").ifEmpty { "USD" },
+            was = price.optString("initial_formatted").takeIf { price.optInt("discount_percent") > 0 && it.isNotEmpty() }
         )
     }
 
@@ -116,9 +182,11 @@ class StoreDeals @Inject constructor(
         }
     }
 
-    /** Local Steam price first, then other PC shops. Null means neither source answered. */
+    /** Local Steam price first, then other PC shops. Null means the sources did not answer;
+     *  empty means they did and none of them sells this game. */
     suspend fun offers(game: Game): List<StoreOffer>? {
-        val appId = orNull { steamAppId(game) } ?: return null
+        val found = orNull { listOf(steamAppId(game)) } ?: return null
+        val appId = found.single() ?: return emptyList()
         val steam = orNull { steamOffer(appId) }
         val others = orNull { otherShops(appId) }
         if (steam == null && others == null) return null
@@ -141,23 +209,29 @@ class StoreDeals @Inject constructor(
         }.sortedByDescending { it.second.discount }
     }
 
-    /** Free games on offer: to claim and keep, or to play free for a while. */
+    /** GamerPower can hang for half a minute, so the wait is capped. A short connect limit with retry on,
+     *  so one unreachable address does not use up the wait before the next one is tried. */
+    private val quick by lazy { client.newBuilder().connectTimeout(4, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS).build() }
+    private val savedList get() = File(context.cacheDir, "free_games.json")
+
+    /** Free games on offer: to claim and keep, or to play free for a while. Null when the source did not answer. */
     suspend fun giveaways(): List<Giveaway>? = orNull {
-        val list = JSONArray(client.catalogText("https://www.gamerpower.com/api/giveaways?type=game", "application/json"))
-        (0 until list.length()).map(list::getJSONObject).mapNotNull { item ->
-            val url = item.optString("open_giveaway_url")
-            if (!url.startsWith("https://")) return@mapNotNull null
-            val platforms = item.optString("platforms")
-            val store = listOf("Epic" to "Epic Games", "Steam" to "Steam", "GOG" to "GOG", "Itch" to "itch.io",
-                "Android" to "Google Play", "iOS" to "App Store", "Playstation" to "PlayStation", "Xbox" to "Xbox", "Switch" to "Nintendo")
-                .firstOrNull { platforms.contains(it.first, ignoreCase = true) }?.second ?: platforms.substringBefore(",").trim()
-            Giveaway(
-                item.optInt("id"), item.optString("title").removeSuffix(" Giveaway").replace(Regex("""\s*\((Epic Games|Steam|GOG|itch\.io|IndieGala)\)$"""), ""), store,
-                item.optString("worth").takeIf { it.startsWith("$") },
-                item.optString("end_date").take(10).takeIf { it.length == 10 && it[4] == '-' },
-                item.optString("image").takeIf { it.startsWith("https://") }, url,
-                limited = LIMITED_PLAY.containsMatchIn(item.optString("title") + " " + item.optString("description"))
-            )
-        }
+        val text = quick.catalogText("https://www.gamerpower.com/api/giveaways?type=game", "application/json")
+        parseGiveaways(text).also { withContext(Dispatchers.IO) { runCatching { savedList.writeText(text) } } }
+    }
+
+    /** The last list that did load, without offers that have ended since. */
+    suspend fun savedGiveaways(): List<Giveaway>? = orNull {
+        withContext(Dispatchers.IO) { savedList.takeIf { it.exists() }?.readText() }
+            ?.let { text -> parseGiveaways(text).filter { it.endDate == null || it.endDate >= LocalDate.now().toString() } }
+            ?.takeIf { it.isNotEmpty() }
+    }
+
+    /** Epic's own free games: only one store, but it answers when the full list does not. */
+    suspend fun epicGiveaways(): List<Giveaway>? = orNull {
+        parseEpicFree(quick.catalogText(
+            "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=US&allowCountries=US",
+            "application/json"
+        ))
     }
 }

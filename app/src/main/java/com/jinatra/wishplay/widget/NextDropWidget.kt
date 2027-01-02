@@ -77,13 +77,15 @@ class NextDropWidget : GlanceAppWidget() {
             .filter { it.alertEnabled && it.nextReleaseDate != null }
             .minByOrNull { it.nextReleaseDate!! }
         val daysLeft = upcomingGame?.daysUntilRelease(today)
+        val emptyList = wishlist.isEmpty()
         provideContent {
             GlanceTheme {
                 WidgetContent(
                     context = context,
                     gameId = upcomingGame?.id,
                     gameTitle = upcomingGame?.title,
-                    daysLeft = daysLeft
+                    daysLeft = daysLeft,
+                    emptyList = emptyList
                 )
             }
         }
@@ -94,7 +96,8 @@ class NextDropWidget : GlanceAppWidget() {
         context: Context,
         gameId: String?,
         gameTitle: String?,
-        daysLeft: Int?
+        daysLeft: Int?,
+        emptyList: Boolean
     ) {
         val goldColor = Color(0xFFFFB938)
         val onGoldColor = Color(0xFF16132E)
@@ -114,7 +117,7 @@ class NextDropWidget : GlanceAppWidget() {
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Next drop: All caught up",
+                        text = if (emptyList) "No games yet" else "No dated releases ahead",
                         style = TextStyle(
                             color = ColorProvider(onGoldColor),
                             fontWeight = FontWeight.Bold,
@@ -123,7 +126,7 @@ class NextDropWidget : GlanceAppWidget() {
                     )
                     Spacer(modifier = GlanceModifier.height(2.dp))
                     Text(
-                        text = "Tap to add games to your wishlist",
+                        text = if (emptyList) "Tap to add games to your wishlist" else "Tap to see your list",
                         style = TextStyle(
                             color = ColorProvider(mutedText),
                             fontSize = 12.sp

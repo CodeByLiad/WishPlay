@@ -14,7 +14,7 @@ WishPlay is an offline-first native Android game wishlist and release tracking a
 
 ## Download
 
-[Download WishPlay 1.11.0 for Android](https://github.com/CodeByLiad/WishPlay/releases/download/v1.11.0/WishPlay-1.11.0-Jinatra.apk) · [Release notes and checksum](https://github.com/CodeByLiad/WishPlay/releases/tag/v1.11.0)
+[Download WishPlay 1.12.0 for Android](https://github.com/CodeByLiad/WishPlay/releases/download/v1.12.0/WishPlay-1.12.0-Jinatra.apk) · [Release notes and checksum](https://github.com/CodeByLiad/WishPlay/releases/tag/v1.12.0)
 
 Requires Android 8.0 or later. Every feature is free. Optional bKash donations: **01978900129**.
 
@@ -84,6 +84,8 @@ Screens captured from the 1.8.0 release build. Game artwork belongs to its publi
 - Android SDK 35 (Minimum SDK: 26 / Android 8.0 Oreo)
 
 ### Build Commands
+
+Put a free [RAWG API key](https://rawg.io/apidocs) in the untracked `local.properties` as `RAWG_API_KEY=...`. Without it the app still builds, but search has no RAWG results.
 ```bash
 # Clone the repository
 git clone https://github.com/CodeByLiad/WishPlay.git

@@ -2,6 +2,8 @@ package com.jinatra.wishplay.ui.road
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -129,16 +131,19 @@ fun Cover(game: Game, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = true, danger: Boolean = false) {
+fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = true, danger: Boolean = false,
+    /** Set on a pill that is one choice among several, so screen readers say which is picked. */
+    selected: Boolean? = null) {
     Box(
         modifier.clip(CircleShape)
-            .background(if (danger) Danger else if (filled) MaterialTheme.colorScheme.primary else Color(0xE6202028))
-            .clickable(role = Role.Button, onClick = onClick)
+            .background(if (danger) Danger else if (filled) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.primary, .3f))
+            .then(if (selected == null) Modifier.clickable(role = Role.Button, onClick = onClick)
+                else Modifier.selectable(selected, role = Role.Tab, onClick = onClick))
             .defaultMinSize(minHeight = 48.dp)
             .padding(horizontal = 20.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (danger) MaterialTheme.colorScheme.onError else if (filled) MaterialTheme.colorScheme.onPrimary else Color.White, fontWeight = FontWeight.Bold)
+        Text(text, color = if (danger) MaterialTheme.colorScheme.onError else if (filled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -177,13 +182,13 @@ fun CardBox(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-fun LineRow(title: String, note: String? = null, onClick: (() -> Unit)? = null, end: @Composable () -> Unit = {
+fun LineRow(title: String, note: String? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier, end: @Composable () -> Unit = {
     if (onClick != null) Text("›", color = Muted, fontSize = 20.sp)
 }) {
     Row(
-        Modifier.fillMaxWidth()
+        modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .defaultMinSize(minHeight = 52.dp).padding(vertical = 12.dp),
+            .defaultMinSize(minHeight = 56.dp).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -197,7 +202,9 @@ fun LineRow(title: String, note: String? = null, onClick: (() -> Unit)? = null, 
 
 @Composable
 fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, note: String? = null) {
-    LineRow(title, note) { WishPlaySwitch(checked = checked, onCheckedChange = onChange) }
+    LineRow(title, note, modifier = Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange)) {
+        WishPlaySwitch(checked = checked, onCheckedChange = null)
+    }
 }
 
 @Composable

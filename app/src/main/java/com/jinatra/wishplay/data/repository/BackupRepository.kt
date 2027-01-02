@@ -6,6 +6,7 @@ import androidx.room.withTransaction
 import com.jinatra.wishplay.data.local.db.WishPlayDatabase
 import com.jinatra.wishplay.data.local.entity.WishlistItemEntity
 import com.jinatra.wishplay.data.local.prefs.UserPreferences
+import com.jinatra.wishplay.domain.model.BackupSettings
 import com.jinatra.wishplay.domain.model.WishlistBackup
 import com.jinatra.wishplay.domain.model.WishlistBackupCodec
 import com.jinatra.wishplay.widget.NextDropWidgetUpdater
@@ -31,7 +32,10 @@ class BackupRepository @Inject constructor(
 ) {
     suspend fun export(uri: Uri): Int = withContext(Dispatchers.IO) {
         val games = database.wishlistDao().getWishlistSync().map { it.toDomainModel() }.sortedBy { it.orderIndex }
-        val contents = WishlistBackupCodec.encode(games)
+        val contents = WishlistBackupCodec.encode(games, settings = BackupSettings(
+            preferences.themeMode.first(), preferences.themeFamily.first(), preferences.preferredPlatforms.first(),
+            preferences.reminderLead.first(), preferences.alertRelease.first(), preferences.alertCountdown.first(),
+            preferences.alertChanges.first(), preferences.alertPrice.first(), preferences.alertFree.first()))
         require(contents.toByteArray(Charsets.UTF_8).size <= WishlistBackupCodec.MAX_BYTES) { "This wishlist is too large for a single backup." }
         val output = context.contentResolver.openOutputStream(uri, "wt") ?: error("Couldn't open the selected destination.")
         output.bufferedWriter(Charsets.UTF_8).use { it.write(contents) }
@@ -53,9 +57,30 @@ class BackupRepository @Inject constructor(
     suspend fun importBackup(backup: WishlistBackup): BackupImportResult {
         val role = preferences.userRole.first()
         val dao = database.wishlistDao()
+        // Settings first, so the reminders made below follow them.
+        backup.settings?.let {
+            preferences.setThemeMode(it.themeMode)
+            preferences.setThemeFamily(it.themeFamily)
+            preferences.setPreferredPlatforms(it.platforms)
+            preferences.setReminderLead(it.reminderLead)
+            preferences.setAlertRelease(it.alertRelease)
+            preferences.setAlertCountdown(it.alertCountdown)
+            preferences.setAlertChanges(it.alertChanges)
+            preferences.setAlertPrice(it.alertPrice)
+            preferences.setAlertFree(it.alertFree)
+        }
         val imported = database.withTransaction {
             val ids = dao.getWishlistSync().map { it.game.id }.toSet()
             val additions = backup.games.filter { it.id !in ids }
+            // A game already on the list keeps its own details; play history it lacks comes back.
+            backup.games.filter { it.id in ids }.forEach { game ->
+                val entry = game.toLibraryEntry()
+                if (dao.getLibraryEntry(game.id) == null && entry != entry.copy(status = "WISHLIST", timesBeaten = 0,
+                        hoursPlayed = 0, rating = 0, notes = "", ownedJson = "[]")) {
+                    dao.saveLibraryEntry(entry)
+                    dao.markChanged(game.id)
+                }
+            }
             val now = System.currentTimeMillis()
             val order = dao.getMaxOrderIndex() ?: 0
             additions.forEachIndexed { index, game ->
@@ -64,7 +89,8 @@ class BackupRepository @Inject constructor(
                 dao.insertWishlistItem(WishlistItemEntity(gameId = game.id, alertEnabled = game.alertEnabled,
                     priceAlertEnabled = game.priceAlertEnabled, orderIndex = order + index + 1,
                     addedAt = now, updatedAt = now, syncStatus = if (role == "guest") "LOCAL" else "PENDING_INSERT",
-                    trackedPlatformsJson = game.trackedPlatforms?.let { Json.encodeToString(it) }))
+                    trackedPlatformsJson = game.trackedPlatforms?.let { Json.encodeToString(it) },
+                    targetPrice = game.targetPrice))
             }
             additions.map { it.id }
         }

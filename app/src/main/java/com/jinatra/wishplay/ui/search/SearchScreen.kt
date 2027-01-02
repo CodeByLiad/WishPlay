@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -88,6 +89,7 @@ fun SearchScreen(
     onNavigateToCustom: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val popular by viewModel.popular.collectAsState()
     val customColors = WishPlayThemeColors
     val snackbarHostState = remember { SnackbarHostState() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -248,6 +250,25 @@ fun SearchScreen(
                         }
                     }
 
+                }
+
+                // Three posters in one row: a glance, not another list to scroll through.
+                if (uiState.query.isBlank() && popular.isNotEmpty() &&
+                    uiState.selectedPlatform.split(",").any { it == "All" || it == "PC" }) item {
+                    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Popular on Steam", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            popular.forEach { game ->
+                                Column(Modifier.weight(1f).clickable(role = androidx.compose.ui.semantics.Role.Button) { viewModel.openDetails(game, onNavigateToDetails) },
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    com.jinatra.wishplay.ui.road.Cover(game, Modifier.fillMaxWidth().aspectRatio(460f / 215f).clip(RoundedCornerShape(8.dp)))
+                                    Text(game.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            repeat(3 - popular.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
                 }
 
                 // Section Title. Suppressed when every hit landed in the cross-platform section,
@@ -452,7 +473,7 @@ fun SearchResultRow(
     val releaseGame = game.forPlatform(selectedPlatform)
     val daysUntil = releaseGame.daysUntilRelease()
     val releaseLabel = when {
-        daysUntil == null -> if (game.expectedYear != null) "TBA ${game.expectedYear}" else "Date not listed"
+        daysUntil == null -> if (game.expectedYear != null) "TBA ${game.expectedYear}" else "Open to see the date"
         daysUntil < 0 -> "Out now"
         daysUntil == 0 -> "Today"
         daysUntil == 1 -> "Tomorrow"

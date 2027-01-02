@@ -74,6 +74,12 @@ interface WishlistDao {
     @Query("UPDATE wishlist SET priceAlertEnabled = :priceAlertEnabled, updatedAt = :updatedAt, syncStatus = 'PENDING_UPDATE' WHERE gameId = :gameId")
     suspend fun updatePriceAlert(gameId: String, priceAlertEnabled: Boolean, updatedAt: Long = System.currentTimeMillis())
 
+    @Query("UPDATE wishlist SET targetPrice = :target, updatedAt = :updatedAt, syncStatus = 'PENDING_UPDATE' WHERE gameId = :gameId")
+    suspend fun updateTargetPrice(gameId: String, target: String?, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("UPDATE games SET priceJson = :priceJson WHERE id = :gameId")
+    suspend fun updatePrice(gameId: String, priceJson: String)
+
     @Query("SELECT COUNT(*) FROM wishlist WHERE deletedAt IS NULL")
     suspend fun getWishlistCount(): Int
 

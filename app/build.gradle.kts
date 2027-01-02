@@ -16,11 +16,17 @@ android {
     compileSdk = 35
 
     defaultConfig {
+
+        // The catalog key stays out of the repository: local.properties, or -PRAWG_API_KEY=...
+        val rawgKey = Properties().apply {
+            rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+        }.getProperty("RAWG_API_KEY") ?: project.findProperty("RAWG_API_KEY")?.toString().orEmpty()
+        buildConfigField("String", "RAWG_API_KEY", "\"$rawgKey\"")
         applicationId = "com.jinatra.wishplay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.11.0"
+        versionCode = 18
+        versionName = "1.12.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -45,13 +51,11 @@ android {
                 storeFile = keystoreFile
                 storePassword = localProperties.getProperty("WISHPLAY_KEYSTORE_PASSWORD")
                     ?: project.findProperty("WISHPLAY_KEYSTORE_PASSWORD")?.toString()
-                    ?: "WishPlayRelease2026!"
                 keyAlias = localProperties.getProperty("WISHPLAY_KEY_ALIAS")
                     ?: project.findProperty("WISHPLAY_KEY_ALIAS")?.toString()
                     ?: "wishplay"
                 keyPassword = localProperties.getProperty("WISHPLAY_KEY_PASSWORD")
                     ?: project.findProperty("WISHPLAY_KEY_PASSWORD")?.toString()
-                    ?: "WishPlayRelease2026!"
             } else {
                 // Fallback to local debug keystore for automated release compilation verification
                 val debugKeystore = file(System.getProperty("user.home") + "/.android/debug.keystore")

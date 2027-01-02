@@ -9,11 +9,14 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
@@ -25,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,17 +38,35 @@ import com.jinatra.wishplay.domain.model.Game
 import com.jinatra.wishplay.domain.model.PlayStatus
 import com.jinatra.wishplay.ui.road.*
 
+internal enum class GameSort(val label: String) {
+    OLDEST("Oldest added"), NEWEST("Recently added"), RELEASE("Release date"), NAME("Name A to Z"), RATING("My rating")
+}
+
+internal fun List<Game>.sortedFor(sort: GameSort): List<Game> = when (sort) {
+    GameSort.OLDEST -> sortedBy { it.orderIndex }
+    GameSort.NEWEST -> sortedByDescending { it.orderIndex }
+    // Games still coming first, soonest first; then those without a date; then what is already out.
+    GameSort.RELEASE -> sortedWith(compareBy<Game>({ val days = it.daysUntilRelease(); if (days == null) 1 else if (days >= 0) 0 else 2 },
+        { val days = it.daysUntilRelease() ?: 0; if (days >= 0) days else -days }))
+    GameSort.NAME -> sortedBy { it.title.lowercase() }
+    GameSort.RATING -> sortedByDescending { it.rating }
+}
+
 private fun note(game: Game) = listOfNotNull(
     game.playStatus.label,
     game.timesBeaten.takeIf { it > 0 }?.let { "beaten ${it}×" },
     game.ownedOn.takeIf { it.isNotEmpty() }?.joinToString(", ")
 ).joinToString(" · ")
 
+/** A pill that is picked or not; [multi] when several may be picked together. */
 @Composable
-fun Choice(text: String, selected: Boolean, onClick: () -> Unit) {
+fun Choice(text: String, selected: Boolean, multi: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier.clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary else Raised)
-            .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp)
+            .then(if (multi) Modifier.toggleable(selected, role = Role.Checkbox) { onClick() }
+                else Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick))
+            .heightIn(min = 48.dp).padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center
     ) { Text(text, color = if (selected) MaterialTheme.colorScheme.onPrimary else Ink, fontWeight = FontWeight.Bold) }
 }
 
@@ -63,6 +85,7 @@ fun MyGamesScreen(
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var picked by rememberSaveable { mutableStateOf("") }
+    var sort by rememberSaveable { mutableStateOf(GameSort.OLDEST) }
     val platforms = games.flatMap { it.platforms.keys }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
     // A platform that no saved game has any more stops filtering.
     val chosen = picked.split('\n').filter { it in platforms }
@@ -70,12 +93,26 @@ fun MyGamesScreen(
         (filter == null || game.playStatus.name == filter) &&
             (chosen.isEmpty() || game.platforms.keys.any { it in chosen }) &&
             game.title.contains(query.trim(), ignoreCase = true)
-    }.sortedBy { it.orderIndex }
+    }.sortedFor(sort)
 
     RoadPage("My games", onBack, action = {
-        androidx.compose.material3.FilledIconButton(onClick = { grid = !grid }, modifier = Modifier.size(48.dp)) {
-            Icon(if (grid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
-                contentDescription = if (grid) "List view" else "Grid view")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            var sorting by remember { mutableStateOf(false) }
+            Box {
+                FilledIconButton(onClick = { sorting = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort, now ${sort.label}")
+                }
+                DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
+                    GameSort.entries.forEach { option ->
+                        DropdownMenuItem(text = { Text(option.label) }, onClick = { sort = option; sorting = false },
+                            trailingIcon = if (option == sort) { { Icon(Icons.Default.Check, contentDescription = "Selected") } } else null)
+                    }
+                }
+            }
+            FilledIconButton(onClick = { grid = !grid }, modifier = Modifier.size(48.dp)) {
+                Icon(if (grid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
+                    contentDescription = if (grid) "List view" else "Grid view")
+            }
         }
     }, floating = { Pill("Add a game", onAddGame) }, side = 24.dp, gap = 16.dp) {
         item {
@@ -107,7 +144,7 @@ fun MyGamesScreen(
                         isSelected = { it == filter },
                         onPick = { filter = it },
                         modifier = Modifier.weight(1f),
-                        tint = Color(0xFF26262E)
+                        tint = Color(0xFF5B3FA8)
                     )
                     Dropdown(
                         label = "Platform",
@@ -119,7 +156,7 @@ fun MyGamesScreen(
                         },
                         modifier = Modifier.weight(1f),
                         multi = true,
-                        tint = Color(0xFF26262E)
+                        tint = Color(0xFF0F6B4C)
                     )
                 }
             }
@@ -158,7 +195,27 @@ private fun SummaryCard(number: String, label: String, colour: Color, onClick: (
 
 @Composable
 fun StatsScreen(games: List<Game>, onBack: () -> Unit) {
+    val year = java.time.LocalDate.now().year
+    fun yearOf(millis: Long) = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).year
     RoadPage("Your stats", onBack) {
+        // The year so far, and the one just gone while it is still fresh.
+        listOf(year, year - 1).forEach { shown ->
+            val beaten = games.filter { game -> game.beatenAt?.let { yearOf(it) == shown } == true }
+            if (shown == year || beaten.isNotEmpty()) item {
+                CardBox {
+                    Text("Your $shown", color = Ink, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
+                    if (beaten.isEmpty()) Text("Games you mark as beaten this year show up here.", color = Muted, modifier = Modifier.padding(vertical = 16.dp))
+                    else {
+                        LineRow(if (beaten.size == 1) "Game beaten" else "Games beaten") { Text("${beaten.size}", color = Ink, style = MaterialTheme.typography.headlineMedium) }
+                        LineRow("Hours in those games") { Text("${beaten.sumOf { it.hoursPlayed }}", color = Ink, style = MaterialTheme.typography.headlineMedium) }
+                        val rated = beaten.filter { it.rating > 0 }
+                        if (rated.isNotEmpty()) LineRow("Your average rating") { Text("%.1f ★".format(rated.map { it.rating }.average()), color = Ink, style = MaterialTheme.typography.headlineMedium) }
+                        beaten.sortedByDescending { it.beatenAt }.forEach { LineRow(it.title, note = if (it.rating > 0) "★".repeat(it.rating) else null) {} }
+                    }
+                }
+            }
+        }
+        item { Text("All time", color = Ink, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp)) }
         item {
             CardBox {
                 listOf(
@@ -216,7 +273,7 @@ fun YoursCard(game: Game, update: ((Game) -> Game) -> Unit) {
             Stepper(game.timesBeaten, "times beaten", ::beat, ink = Color(0xFF14161C))
         }
         Text("Play history and rating  ›", color = Color(0xFF5B3FA8), fontWeight = FontWeight.Bold,
-            modifier = Modifier.fillMaxWidth().clickable { panel = Panel.HISTORY }.padding(vertical = 10.dp))
+            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { panel = Panel.HISTORY }.padding(vertical = 16.dp))
     }
     val open = panel ?: return
     ModalBottomSheet(onDismissRequest = { panel = null }, containerColor = Raised) {
@@ -238,7 +295,7 @@ fun YoursCard(game: Game, update: ((Game) -> Game) -> Unit) {
                     LineRow("Times beaten") { Stepper(game.timesBeaten, "times beaten", ::beat) }
                     Row {
                         (1..5).forEach { star ->
-                            TextButton(onClick = { rating = if (rating == star) 0 else star }, modifier = Modifier.weight(1f).semantics { contentDescription = "$star stars" }) {
+                            TextButton(onClick = { rating = if (rating == star) 0 else star }, modifier = Modifier.weight(1f).semantics { contentDescription = if (star == 1) "1 star" else "$star stars"; selected = star == rating }) {
                                 Text("★", fontSize = 30.sp, color = if (star <= rating) Color(0xFFFFD34D) else MaterialTheme.colorScheme.outline)
                             }
                         }
