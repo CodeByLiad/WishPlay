@@ -72,6 +72,22 @@ internal class StoreCatalog(client: OkHttpClient) {
         }
     }
 
+    /** What is selling on Steam right now. Valve's own hardware is sold in the same list and is left out. */
+    suspend fun steamTopSellers(): List<GameDto> {
+        val items = json("https://store.steampowered.com/api/featuredcategories/?cc=us&l=english")
+            .optJSONObject("top_sellers")?.optJSONArray("items") ?: return emptyList()
+        return (0 until items.length()).mapNotNull { index ->
+            val item = items.getJSONObject(index)
+            val id = item.optLong("id")
+            val title = item.optString("name")
+            if (id <= 0 || item.optInt("type") != 0 || title.isBlank() || title.startsWith("Steam ")) return@mapNotNull null
+            GameDto(id = "steam_$id", title = title,
+                coverUrl = item.optString("header_image").takeIf { it.startsWith("https://") },
+                platforms = mapOf("PC" to null), releaseEvidence = mapOf("PC" to listOf(
+                    ReleaseEvidence("Steam (US)", null, "https://store.steampowered.com/app/$id/"))))
+        }.distinctBy { it.id }
+    }
+
     private suspend fun browseSteam(): List<GameDto> {
         val page = json("https://store.steampowered.com/api/featuredcategories/?cc=us&l=english")
         return listOf("top_sellers", "new_releases", "coming_soon", "specials").flatMap { section ->

@@ -20,7 +20,10 @@ object NotificationHelper {
     const val CHANNEL_FREE_GAMES = "free_games"
 
     fun postFreeGamesNotification(context: Context, titles: List<String>) {
-        val open = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+        val open = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("extra_open", "free")
+        }
         val notification = NotificationCompat.Builder(context, CHANNEL_FREE_GAMES)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(if (titles.size == 1) "Free to claim: ${titles.first()}" else "${titles.size} games are free to claim")
@@ -71,7 +74,7 @@ object NotificationHelper {
                 "Price Drops",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Price drop alerts for PC stores"
+                description = "Price drops on PC games you asked about"
             }
 
             notificationManager.createNotificationChannels(
@@ -148,13 +151,14 @@ object NotificationHelper {
         context: Context,
         gameId: String,
         gameTitle: String,
+        headline: String,
         oldDate: String,
         newDate: String
     ) {
         val notification = NotificationCompat.Builder(context, CHANNEL_DATE_CHANGES)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("$gameTitle was delayed")
-            .setContentText("Moved from $oldDate to $newDate. Your reminders moved with it.")
+            .setContentTitle("$gameTitle $headline")
+            .setContentText("Was $oldDate, now $newDate. Your reminders moved with it.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(getGameDetailsPendingIntent(context, gameId))

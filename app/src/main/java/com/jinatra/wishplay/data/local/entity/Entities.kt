@@ -54,7 +54,8 @@ data class WishlistItemEntity(
     val updatedAt: Long = System.currentTimeMillis(),
     val deletedAt: Long? = null,
     val syncStatus: String = "LOCAL",
-    @ColumnInfo(defaultValue = "NULL") val trackedPlatformsJson: String? = null
+    @ColumnInfo(defaultValue = "NULL") val trackedPlatformsJson: String? = null,
+    @ColumnInfo(defaultValue = "NULL") val targetPrice: String? = null
 )
 
 data class GameWithWishlist(
@@ -81,7 +82,8 @@ data class LibraryEntryEntity(
     val rating: Int = 0,
     val notes: String = "",
     val ownedJson: String = "[]",
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "NULL") val beatenAt: Long? = null
 )
 
 @Entity(tableName = "scheduled_alerts")

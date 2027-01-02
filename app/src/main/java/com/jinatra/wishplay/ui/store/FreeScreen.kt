@@ -84,7 +84,8 @@ fun FreeScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
     }
 
     RoadPage("Free games", onBack, action = {
-        if (shown.isNotEmpty()) Badge(
+        // No total when no price is known: "$0 free now" would say nothing.
+        if (shown.sumOf { it.value } > 0) Badge(
             "$" + String.format(Locale.US, "%.0f", shown.sumOf { it.value }) + " free now",
             Color(0xFF8A3418), Color.White, Modifier
         )
@@ -94,7 +95,7 @@ fun FreeScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
             return@RoadPage
         }
         if (items.isEmpty()) {
-            item { Text(if (giveaways.failed) "The list did not load. Check your connection." else "Nothing is free to claim right now.", color = Muted) }
+            item { Text(if (giveaways.failed) giveaways.note ?: "The list did not load. Check your connection." else "Nothing is free to claim right now.", color = Muted) }
             if (giveaways.failed) item { Pill("Try again", viewModel::loadGiveaways, filled = false) }
             return@RoadPage
         }
@@ -105,6 +106,14 @@ fun FreeScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
                     Modifier.weight(1f), tint = Color(0xFF5B3FA8))
                 Dropdown("Sort by", order.label.removePrefix("Price: "), Order.entries.map { it to it.label }, { it == order }, { order = it },
                     Modifier.weight(1f), tint = Color(0xFF0F6B4C))
+            }
+        }
+        giveaways.note?.let { note ->
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(note, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    if (!note.endsWith("\u2026")) TextButton(onClick = viewModel::loadGiveaways) { Text("Try again", color = Ink) }
+                }
             }
         }
         if (shown.isEmpty()) item {
@@ -127,7 +136,7 @@ fun FreeScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        item { TextButton(onClick = { runCatching { uri.openUri("https://www.gamerpower.com") } }) { Text("Giveaway data by GamerPower", color = Muted) } }
+        if (giveaways.note?.contains("Only Epic") != true) item { TextButton(onClick = { runCatching { uri.openUri("https://www.gamerpower.com") } }) { Text("Giveaway data by GamerPower", color = Muted) } }
     }
 }
 
@@ -135,7 +144,11 @@ fun FreeScreen(viewModel: StoreViewModel, onBack: () -> Unit) {
 private fun Art(gift: Giveaway, ratio: Float, small: Boolean = false) {
     val colour = storeColour(gift.store)
     Box(Modifier.fillMaxWidth().aspectRatio(ratio).background(colour)) {
-        if (gift.imageUrl != null) AsyncImage(gift.imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+        if (gift.imageUrl != null) {
+            // Wide box art is shown whole on a tall tile, over a faded copy of itself, so no title is cut off.
+            if (small) AsyncImage(gift.imageUrl, contentDescription = null, contentScale = ContentScale.Crop, alpha = .35f, modifier = Modifier.matchParentSize())
+            AsyncImage(gift.imageUrl, contentDescription = null, contentScale = if (small) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.matchParentSize())
+        }
         if (small) Text(gift.store, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1,
             modifier = Modifier.align(Alignment.BottomStart).padding(5.dp).clip(CircleShape).background(colour).padding(horizontal = 7.dp, vertical = 2.dp))
         else Badge(gift.store, colour, Color.White, Modifier.align(Alignment.TopStart).padding(8.dp))

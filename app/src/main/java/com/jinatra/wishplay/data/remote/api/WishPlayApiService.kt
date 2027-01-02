@@ -44,6 +44,8 @@ interface WishPlayApiService {
     /** Games matching [query] that the [platform] filter excluded, minus anything in [shown]. */
     suspend fun searchOtherPlatforms(query: String, platform: String, shown: List<GameDto>): List<GameDto> = emptyList()
     suspend fun getGameDetails(id: String): GameDto?
+    /** Current best sellers, for a glance before searching. */
+    suspend fun popular(): List<GameDto> = emptyList()
     suspend fun getGameDetails(id: String, titleHint: String?): GameDto? = getGameDetails(id)
 }
 
@@ -67,9 +69,11 @@ class WishPlayApiServiceImpl @Inject constructor(
     private val gog = GogCatalog(this.client)
 
     // RAWG Live Video Game Database API
-    private val rawgApiKey = "0daeeb89a3e440e7864d61b5e2a94d26"
+    private val rawgApiKey = com.jinatra.wishplay.BuildConfig.RAWG_API_KEY
     private val rawgBaseUrl = "https://api.rawg.io/api"
     private val stores = StoreCatalog(client)
+
+    override suspend fun popular() = stores.steamTopSellers()
 
     override suspend fun searchGames(query: String, platform: String): List<GameDto> =
         searchGamesPage(query, platform, 1).games

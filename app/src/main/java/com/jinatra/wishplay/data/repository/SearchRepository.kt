@@ -108,6 +108,15 @@ class SearchRepository @Inject constructor(
         wishlistRepository.setTrackedPlatforms(game.id, null)
     }
 
+    /** A handful of current best sellers; empty when Steam does not answer. */
+    suspend fun popular(): List<Game> = try {
+        apiService.popular().take(3).map { it.toDomainModel() }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        emptyList()
+    }
+
     suspend fun cacheSummary(game: Game) {
         if (wishlistDao.getGameById(game.id) == null) wishlistRepository.saveGame(game)
     }

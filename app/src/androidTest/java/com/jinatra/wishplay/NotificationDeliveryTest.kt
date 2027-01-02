@@ -19,7 +19,7 @@ class NotificationDeliveryTest {
         try {
             NotificationHelper.postReleaseNotification(context, gameId, "Notification test", "PC")
             NotificationHelper.postCountdownNotification(context, gameId, "Notification test", "1 week", "PC")
-            NotificationHelper.postDateChangeNotification(context, gameId, "Notification test", "2027-01-01", "2027-02-01")
+            NotificationHelper.postDateChangeNotification(context, gameId, "Notification test", "was delayed", "2027-01-01", "2027-02-01")
             NotificationHelper.postPriceDropNotification(context, gameId, "Notification test", "$10", "$20", "Steam")
             val deadline = android.os.SystemClock.elapsedRealtime() + 5000
             var posted = manager.activeNotifications.filter { it.id in (1..4).map { offset -> gameId.hashCode() + offset } }

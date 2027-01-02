@@ -50,7 +50,8 @@ data class CloudWishlistItem(
     val coverUrl: String? = null,
     val releaseEvidenceJson: String = "{}",
     /** Play status and ownership; absent for games that were never touched. */
-    val libraryJson: String? = null
+    val libraryJson: String? = null,
+    val targetPrice: String? = null
 ) {
     /** Convert to Firestore map for set/merge operations. */
     fun toFirestoreMap(): Map<String, Any?> = mapOf(
@@ -68,6 +69,7 @@ data class CloudWishlistItem(
         "title" to title,
         "coverUrl" to coverUrl,
         "releaseEvidenceJson" to releaseEvidenceJson,
+        "targetPrice" to targetPrice,
         "serverTs" to Timestamp.now()
     ) + (libraryJson?.let { mapOf("libraryJson" to it) } ?: emptyMap())
 
@@ -88,10 +90,14 @@ data class CloudWishlistItem(
                 title = map["title"] as? String,
                 coverUrl = map["coverUrl"] as? String,
                 releaseEvidenceJson = map["releaseEvidenceJson"] as? String ?: "{}",
-                libraryJson = map["libraryJson"] as? String
+                libraryJson = map["libraryJson"] as? String,
+                targetPrice = map["targetPrice"] as? String
             )
     }
 }
+
+/** Allowance for two phones whose clocks disagree. */
+private const val CLOCK_SLACK_MS = 10 * 60 * 1000L
 
 @Singleton
 class SyncRepository @Inject constructor(
@@ -140,6 +146,12 @@ class SyncRepository @Inject constructor(
                 var pushedCount = 0
 
                 for (item in pendingItems) {
+                    // Another phone may have changed this game since; the newer edit wins.
+                    val onServer = wishlistRef.document(item.gameId).get().await().data
+                    if (onServer != null && ((onServer["updatedAt"] as? Long) ?: 0L) > item.updatedAt) {
+                        apply(CloudWishlistItem.fromFirestoreMap(onServer, item.gameId))
+                        continue
+                    }
                     val game = wishlistDao.getGameById(item.gameId)?.game
                     val cloud = CloudWishlistItem(
                         gameId = item.gameId,
@@ -156,7 +168,8 @@ class SyncRepository @Inject constructor(
                         title = game?.title,
                         coverUrl = game?.coverUrl,
                         releaseEvidenceJson = game?.releaseEvidenceJson ?: "{}",
-                        libraryJson = wishlistDao.getLibraryEntry(item.gameId)?.toCloudJson()
+                        libraryJson = wishlistDao.getLibraryEntry(item.gameId)?.toCloudJson(),
+                        targetPrice = item.targetPrice
                     )
 
                     wishlistRef.document(item.gameId)
@@ -172,75 +185,26 @@ class SyncRepository @Inject constructor(
                     pushedCount++
                 }
 
-                // ──────── 2. PULL cloud items updated since lastSynced ────────
+                // ──────── 2. PULL cloud items written since the last sync ────────
+                // serverTs is when an item reached the cloud; updatedAt is when it was edited, which
+                // can be long before that for a phone that was offline.
                 val query = if (lastSynced > 0L) {
-                    wishlistRef.whereGreaterThanOrEqualTo("updatedAt", lastSynced)
+                    wishlistRef.whereGreaterThanOrEqualTo("serverTs", Timestamp(java.util.Date(lastSynced - CLOCK_SLACK_MS)))
                 } else {
                     wishlistRef
                 }
 
-                val snapshot = query.get().await()
+                val started = System.currentTimeMillis()
                 var pulledCount = 0
                 var deletedCount = 0
-
-                for (doc in snapshot.documents) {
-                    val remoteItem = CloudWishlistItem.fromFirestoreMap(
-                        doc.data ?: continue, doc.id
-                    )
-
-                    if (remoteItem.deletedAt != null) {
-                        wishlistDao.removeWishlistItem(remoteItem.gameId)
-                        alertScheduler.cancelAlertsForGame(remoteItem.gameId)
-                        deletedCount++
-                        continue
-                    }
-
-                    // Ensure game entity exists locally
-                    val localGame = wishlistDao.getGameById(remoteItem.gameId)
-                    if (localGame == null) {
-                        val isCustom = remoteItem.customTitle != null
-                        val newGame = GameEntity(
-                            id = remoteItem.gameId,
-                            title = remoteItem.title ?: remoteItem.customTitle
-                                ?: "Game ${remoteItem.gameId.uppercase()}",
-                            developer = if (isCustom) null else "WishPlay Cloud",
-                            hueHex = if (isCustom) "#8A5A00" else "#1F7A6E",
-                            shapeKey = if (isCustom) "c9" else "c12",
-                            platformsJson = remoteItem.platformsJson,
-                            about = if (isCustom) "Custom game synced from cloud."
-                            else "Synced from your WishPlay account.",
-                            isCustom = isCustom,
-                            customNotes = remoteItem.notes,
-                            igdbId = remoteItem.igdbId,
-                            coverUrl = remoteItem.coverUrl,
-                            releaseEvidenceJson = remoteItem.releaseEvidenceJson
-                        )
-                        wishlistDao.insertGame(newGame)
-                    }
-
-                    wishlistDao.insertWishlistItem(
-                        WishlistItemEntity(
-                            gameId = remoteItem.gameId,
-                            alertEnabled = remoteItem.alertOn,
-                            priceAlertEnabled = remoteItem.priceAlertOn,
-                            orderIndex = remoteItem.orderIndex,
-                            addedAt = remoteItem.updatedAt,
-                            updatedAt = remoteItem.updatedAt,
-                            deletedAt = null,
-                            syncStatus = "SYNCED",
-                            trackedPlatformsJson = remoteItem.trackedPlatformsJson
-                        )
-                    )
-                    remoteItem.libraryJson?.let { libraryFromCloud(remoteItem.gameId, it) }?.let { remote ->
-                        val local = wishlistDao.getLibraryEntry(remoteItem.gameId)
-                        if (local == null || remote.updatedAt > local.updatedAt) wishlistDao.saveLibraryEntry(remote)
-                    }
-                    wishlistRepository.scheduleAlertsIfAvailable(remoteItem.gameId)
-                    pulledCount++
+                for (doc in query.get().await().documents) {
+                    val remoteItem = CloudWishlistItem.fromFirestoreMap(doc.data ?: continue, doc.id)
+                    if (!apply(remoteItem)) continue
+                    if (remoteItem.deletedAt != null) deletedCount++ else pulledCount++
                 }
 
                 val now = System.currentTimeMillis()
-                userPreferences.setLastSyncedTime(now)
+                userPreferences.setLastSyncedTime(started)
                 userPreferences.setSyncState("IDLE")
                 _syncState.value = SyncState.SUCCESS
                 com.jinatra.wishplay.widget.NextDropWidgetUpdater.updateWidget(context)
@@ -253,12 +217,74 @@ class SyncRepository @Inject constructor(
                         lastSyncedMillis = now
                     )
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 userPreferences.setSyncState("ERROR")
                 _syncState.value = SyncState.ERROR
                 Result.failure(e)
             }
         }
+
+    /** Takes a cloud item into the local database unless the phone holds a newer edit of it. */
+    private suspend fun apply(remote: CloudWishlistItem): Boolean {
+        val mine = wishlistDao.getWishlistItem(remote.gameId)
+        if (mine != null && mine.updatedAt > remote.updatedAt) return false
+
+        if (remote.deletedAt != null) {
+            wishlistDao.removeWishlistItem(remote.gameId)
+            alertScheduler.cancelAlertsForGame(remote.gameId)
+            return true
+        }
+
+        val local = wishlistDao.getGameById(remote.gameId)?.game
+        val isCustom = remote.customTitle != null
+        if (local == null) {
+            wishlistDao.insertGame(
+                GameEntity(
+                    id = remote.gameId,
+                    title = remote.title ?: remote.customTitle ?: "Game ${remote.gameId.uppercase()}",
+                    developer = if (isCustom) null else "WishPlay Cloud",
+                    hueHex = if (isCustom) "#8A5A00" else "#1F7A6E",
+                    shapeKey = if (isCustom) "c9" else "c12",
+                    platformsJson = remote.platformsJson,
+                    about = if (isCustom) "Custom game synced from cloud." else "Synced from your WishPlay account.",
+                    isCustom = isCustom,
+                    customNotes = remote.notes,
+                    igdbId = remote.igdbId,
+                    coverUrl = remote.coverUrl,
+                    releaseEvidenceJson = remote.releaseEvidenceJson
+                )
+            )
+        } else if (local.isCustom) {
+            // The player's own game: the newer edit is the whole truth.
+            wishlistDao.insertGame(local.copy(title = remote.title ?: local.title,
+                platformsJson = remote.platformsJson, customNotes = remote.notes))
+        } else if (local.coverUrl == null && remote.coverUrl != null) {
+            wishlistDao.insertGame(local.copy(coverUrl = remote.coverUrl))
+        }
+
+        wishlistDao.insertWishlistItem(
+            WishlistItemEntity(
+                gameId = remote.gameId,
+                alertEnabled = remote.alertOn,
+                priceAlertEnabled = remote.priceAlertOn,
+                orderIndex = remote.orderIndex,
+                addedAt = mine?.addedAt ?: remote.updatedAt,
+                updatedAt = remote.updatedAt,
+                deletedAt = null,
+                syncStatus = "SYNCED",
+                trackedPlatformsJson = remote.trackedPlatformsJson,
+                targetPrice = remote.targetPrice
+            )
+        )
+        remote.libraryJson?.let { libraryFromCloud(remote.gameId, it) }?.let { theirs ->
+            val ours = wishlistDao.getLibraryEntry(remote.gameId)
+            if (ours == null || theirs.updatedAt > ours.updatedAt) wishlistDao.saveLibraryEntry(theirs)
+        }
+        wishlistRepository.scheduleAlertsIfAvailable(remote.gameId)
+        return true
+    }
 
     /**
      * Called when a guest user signs in for the first time.
@@ -285,6 +311,7 @@ internal fun LibraryEntryEntity.toCloudJson(): String = buildJsonObject {
     put("notes", notes)
     put("owned", Json.parseToJsonElement(ownedJson))
     put("updatedAt", updatedAt)
+    beatenAt?.let { put("beatenAt", it) }
 }.toString()
 
 /** Null when the cloud value is unreadable, so a bad document never replaces what is on the phone. */
@@ -300,6 +327,7 @@ internal fun libraryFromCloud(gameId: String, json: String): LibraryEntryEntity?
         rating = number("rating").coerceIn(0, 5),
         notes = text("notes").orEmpty().take(20_000),
         ownedJson = (o["owned"] ?: JsonArray(emptyList())).toString(),
-        updatedAt = text("updatedAt")!!.toLong()
+        updatedAt = text("updatedAt")!!.toLong(),
+        beatenAt = text("beatenAt")?.toLongOrNull()
     )
 }.getOrNull()

@@ -127,7 +127,7 @@ class GameDetailsViewModel @Inject constructor(
     }
 
     /** [onRemoved] runs once the game has left the wishlist, so the page can close itself. */
-    fun toggleWishlist(onRemoved: (String) -> Unit = {}) {
+    fun toggleWishlist(onRemoved: () -> Unit = {}) {
         val game = uiState.value.game ?: return
         if (_updating.value) return
         _updating.value = true
@@ -135,7 +135,7 @@ class GameDetailsViewModel @Inject constructor(
             try {
                 if (game.inWishlist) {
                     wishlistRepository.removeGameFromWishlist(game.id)
-                    onRemoved("${game.title} removed from your wishlist")
+                    onRemoved()
                 } else {
                     wishlistRepository.saveGame(game)
                     wishlistRepository.addGameToWishlist(game.id).onSuccess {
@@ -164,17 +164,14 @@ class GameDetailsViewModel @Inject constructor(
         }
     }
 
-    fun togglePriceAlert() {
-        val game = uiState.value.game ?: return
-        if (!game.inWishlist || _updating.value) return
-        _updating.value = true
+    /** [price] is what the game costs now, the starting point for "has it dropped". */
+    fun setPriceAlert(enabled: Boolean, target: String?, price: com.jinatra.wishplay.domain.model.GamePrice) {
         viewModelScope.launch {
             try {
-                wishlistRepository.togglePriceAlert(game.id, !game.priceAlertEnabled)
-                _snackbar.value = if (game.priceAlertEnabled) "Price alerts off" else "Price alerts on"
+                wishlistRepository.setPriceAlert(gameId, enabled, target, price)
+                _snackbar.value = if (!enabled) "Price alerts off" else if (target == null) "We will tell you when it drops" else "Target price saved"
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { _snackbar.value = "Couldn't change price alerts. Try again." }
-            finally { _updating.value = false }
         }
     }
 

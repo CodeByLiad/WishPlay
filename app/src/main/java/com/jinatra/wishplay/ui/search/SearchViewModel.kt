@@ -77,10 +77,14 @@ class SearchViewModel @Inject constructor(
         },
         combine(_results, _otherResults, wishlistRepository.wishlistGames) { results, others, wishlist ->
             val ids = wishlist.map { it.id }.toSet()
+            // A saved game may know dates the search source left out; show the same ones its page does.
+            val saved = wishlist.associateBy { it.id }
+            fun Game.asSaved() = copy(inWishlist = id in ids,
+                platforms = platforms.mapValues { (name, date) -> date ?: saved[id]?.platforms?.get(name) })
             Triple(
-                results.map { it.copy(inWishlist = ids.contains(it.id)) },
+                results.map { it.asSaved() },
                 ids,
-                others.map { it.copy(inWishlist = ids.contains(it.id)) }
+                others.map { it.asSaved() }
             )
         },
         searchRepository.recentSearches,
@@ -108,7 +112,11 @@ class SearchViewModel @Inject constructor(
         initialValue = SearchUiState()
     )
 
+    private val _popular = MutableStateFlow<List<Game>>(emptyList())
+    val popular: StateFlow<List<Game>> = _popular.asStateFlow()
+
     init {
+        viewModelScope.launch { _popular.value = searchRepository.popular() }
         viewModelScope.launch {
             _query
                 .debounce(180)

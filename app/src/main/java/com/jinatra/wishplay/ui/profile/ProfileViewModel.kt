@@ -242,10 +242,10 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    fun deleteAccount() {
+    fun deleteAccount(activityContext: Context) {
         viewModelScope.launch {
             _isDeleteSheetOpen.value = false
-            val result = authRepository.deleteAccount()
+            val result = authRepository.deleteAccount(activityContext)
             result.onSuccess {
                 _snackMessage.value = "Account deleted. Wishlist removed from server."
             }.onFailure {

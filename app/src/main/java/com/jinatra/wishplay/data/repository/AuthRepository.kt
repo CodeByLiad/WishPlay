@@ -36,6 +36,7 @@ class AuthRepository @Inject constructor(
     private val userPreferences: UserPreferences,
     private val wishlistDao: WishlistDao,
     private val syncRepository: SyncRepository,
+    private val alertScheduler: com.jinatra.wishplay.alerts.AlertScheduler,
     @ApplicationContext private val context: Context
 ) {
     private val firebaseAuth: FirebaseAuth = FirebaseAuth.getInstance()
@@ -82,6 +83,21 @@ class AuthRepository @Inject constructor(
         }
     }
 
+    /** Shows Google's account picker and returns what Firebase needs from the chosen account. */
+    private suspend fun googleCredential(activityContext: Context): com.google.firebase.auth.AuthCredential {
+        val googleIdOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(WEB_CLIENT_ID)
+            .setAutoSelectEnabled(true)
+            .build()
+        val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
+        val credential = credentialManager.getCredential(context = activityContext, request = request).credential
+        check(credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+            "Unexpected credential type"
+        }
+        return GoogleAuthProvider.getCredential(GoogleIdTokenCredential.createFrom(credential.data).idToken, null)
+    }
+
     /**
      * Signs the user in with Google using Android Credential Manager.
      * Obtains a Google ID token, exchanges it for a Firebase credential,
@@ -92,36 +108,7 @@ class AuthRepository @Inject constructor(
     suspend fun signInWithGoogle(activityContext: Context): Result<AuthUser> =
         withContext(Dispatchers.Main) {
             try {
-                // 1. Build a Google credential request
-                val googleIdOption = GetGoogleIdOption.Builder()
-                    .setFilterByAuthorizedAccounts(false)
-                    .setServerClientId(WEB_CLIENT_ID)
-                    .setAutoSelectEnabled(true)
-                    .build()
-
-                val request = GetCredentialRequest.Builder()
-                    .addCredentialOption(googleIdOption)
-                    .build()
-
-                // 2. Launch Credential Manager picker
-                val result = credentialManager.getCredential(
-                    context = activityContext,
-                    request = request
-                )
-
-                val credential = result.credential
-                if (credential !is CustomCredential ||
-                    credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-                ) {
-                    return@withContext Result.failure(Exception("Unexpected credential type"))
-                }
-
-                val googleIdToken = GoogleIdTokenCredential
-                    .createFrom(credential.data)
-                    .idToken
-
-                // 3. Exchange Google ID token for a Firebase credential
-                val firebaseCredential = GoogleAuthProvider.getCredential(googleIdToken, null)
+                val firebaseCredential = googleCredential(activityContext)
                 val authResult = firebaseAuth
                     .signInWithCredential(firebaseCredential)
                     .await()
@@ -188,24 +175,30 @@ class AuthRepository @Inject constructor(
     /**
      * Deletes the user's Firestore data and Firebase Auth account,
      * then wipes the local Room database and preferences.
+     *
+     * Firebase deletes an account only right after a sign-in, so the player confirms with Google
+     * first. Cancelling there leaves everything as it was.
      */
-    suspend fun deleteAccount(): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            val fbUser = firebaseAuth.currentUser
-                ?: return@withContext Result.failure(Exception("Not signed in"))
+    suspend fun deleteAccount(activityContext: Context): Result<Unit> {
+        return try {
+            val fbUser = firebaseAuth.currentUser ?: return Result.failure(Exception("Not signed in"))
+            val credential = withContext(Dispatchers.Main) { googleCredential(activityContext) }
+            withContext(Dispatchers.IO) {
+                fbUser.reauthenticate(credential).await()
+                deleteFirestoreUserData(fbUser.uid)
+                fbUser.delete().await()
 
-            // Delete Firestore sub-collections
-            deleteFirestoreUserData(fbUser.uid)
-
-            // Delete Firebase Auth user
-            fbUser.delete().await()
-
-            // Clear local DB
-            wishlistDao.clearAllWishlist()
-            wishlistDao.clearLibrary()
-            userPreferences.clearUserData()
-
+                wishlistDao.getAllWishlistItems().forEach { alertScheduler.cancelAlertsForGame(it.gameId) }
+                wishlistDao.clearAllWishlist()
+                wishlistDao.clearLibrary()
+                userPreferences.clearUserData()
+                com.jinatra.wishplay.widget.NextDropWidgetUpdater.updateWidget(context)
+            }
             Result.success(Unit)
+        } catch (e: GetCredentialCancellationException) {
+            Result.failure(Exception("Nothing was deleted: the sign-in check was cancelled"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

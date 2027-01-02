@@ -13,7 +13,9 @@ import com.jinatra.wishplay.data.local.dao.WishlistDao
 import com.jinatra.wishplay.data.local.entity.RecentAlertEntity
 import com.jinatra.wishplay.data.local.prefs.UserPreferences
 import com.jinatra.wishplay.data.remote.api.WishPlayApiService
-import com.jinatra.wishplay.domain.model.Game
+import com.jinatra.wishplay.domain.model.DateChange
+import com.jinatra.wishplay.domain.model.dateChange
+import com.jinatra.wishplay.domain.model.mergeCheckedDates
 import com.jinatra.wishplay.data.repository.toDomainModel
 import com.jinatra.wishplay.notifications.NotificationHelper
 import dagger.hilt.EntryPoint
@@ -23,6 +25,7 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -35,6 +38,7 @@ interface DailyCheckWorkerEntryPoint {
     fun apiService(): WishPlayApiService
     fun userPreferences(): UserPreferences
     fun storeDeals(): com.jinatra.wishplay.data.remote.api.StoreDeals
+    fun priceAlerts(): PriceAlerts
 }
 
 class DailyCheckWorker(
@@ -88,29 +92,22 @@ class DailyCheckWorker(
                 null
             } ?: continue
 
-            val oldPlatformsMap = try {
-                Json.decodeFromString<Map<String, String?>>(gameEntity.platformsJson)
-            } catch (_: Exception) {
-                emptyMap()
-            }
-            val oldEarliest = oldPlatformsMap.values.filterNotNull().sorted().firstOrNull()
+            val known = item.toDomainModel()
+            val oldPlatformsMap = known.platforms
+            val newPlatformsMap = mergeCheckedDates(oldPlatformsMap, known.releaseEvidence, freshDto.platforms, freshDto.releaseEvidence)
+            val evidence = known.releaseEvidence + freshDto.releaseEvidence
+            val change = dateChange(oldPlatformsMap, newPlatformsMap)
+            val updatedGameEntity = gameEntity.copy(
+                platformsJson = JSONObject().apply { newPlatformsMap.forEach { (p, d) -> put(p, d ?: JSONObject.NULL) } }.toString(),
+                releaseEvidenceJson = Json.encodeToString(evidence),
+                coverUrl = freshDto.coverUrl ?: gameEntity.coverUrl,
+                movedFromDate = if (change == DateChange.LATER || change == DateChange.EARLIER)
+                    known.earliestDate ?: gameEntity.movedFromDate else gameEntity.movedFromDate
+            )
+            if (updatedGameEntity != gameEntity) wishlistDao.insertGame(updatedGameEntity)
 
-            val newPlatformsMap = freshDto.platforms
-            val newEarliest = newPlatformsMap.values.filterNotNull().sorted().firstOrNull()
-            if (oldPlatformsMap == newPlatformsMap) {
-                wishlistDao.insertGame(gameEntity.copy(releaseEvidenceJson = Json.encodeToString(freshDto.releaseEvidence),
-                    coverUrl = freshDto.coverUrl ?: gameEntity.coverUrl))
-            }
-
-            // 1. Check Date Change (delays, earlier launches, or moved back to TBA)
+            // 1. Check Date Change (delays, earlier launches, first dates, or moved back to TBA)
             if (oldPlatformsMap != newPlatformsMap) {
-                val updatedGameEntity = gameEntity.copy(
-                    platformsJson = Json.encodeToString(newPlatformsMap),
-                    releaseEvidenceJson = Json.encodeToString(freshDto.releaseEvidence),
-                    movedFromDate = oldEarliest ?: gameEntity.movedFromDate
-                )
-                wishlistDao.insertGame(updatedGameEntity)
-
                 val updatedGame = item.copy(game = updatedGameEntity).toDomainModel()
 
                 // Reschedule reminders
@@ -122,17 +119,18 @@ class DailyCheckWorker(
                 )
 
                 // Post date change notification if alerts enabled
-                if (alertChangesEnabled && (item.wishlistItem?.alertEnabled != false)) {
-                    val changedPorts = (oldPlatformsMap.keys + newPlatformsMap.keys).filter {
-                        oldPlatformsMap[it] != newPlatformsMap[it] || oldPlatformsMap.containsKey(it) != newPlatformsMap.containsKey(it)
-                    }.filter { updatedGame.trackedPlatforms == null || it in updatedGame.trackedPlatforms }
-                    if (changedPorts.isEmpty()) continue
-                    val oldDisplay = changedPorts.joinToString(", ") { "$it: ${if (oldPlatformsMap.containsKey(it)) oldPlatformsMap[it] ?: "TBA" else "unlisted"}" }
-                    val newDisplay = changedPorts.joinToString(", ") { "$it: ${if (newPlatformsMap.containsKey(it)) newPlatformsMap[it] ?: "TBA" else "unlisted"}" }
+                val changedPorts = (oldPlatformsMap.keys + newPlatformsMap.keys)
+                    .filter { oldPlatformsMap[it] != newPlatformsMap[it] }
+                    .filter { updatedGame.trackedPlatforms == null || it in updatedGame.trackedPlatforms }
+                val kind = dateChange(oldPlatformsMap.filterKeys { it in changedPorts }, newPlatformsMap.filterKeys { it in changedPorts })
+                if (alertChangesEnabled && item.wishlistItem?.alertEnabled != false && kind != null) {
+                    val oldDisplay = changedPorts.joinToString(", ") { "$it: ${oldPlatformsMap[it] ?: "TBA"}" }
+                    val newDisplay = changedPorts.joinToString(", ") { "$it: ${newPlatformsMap[it] ?: "TBA"}" }
                     NotificationHelper.postDateChangeNotification(
                         context = context,
                         gameId = updatedGameEntity.id,
                         gameTitle = updatedGameEntity.title,
+                        headline = kind.headline,
                         oldDate = oldDisplay,
                         newDate = newDisplay
                     )
@@ -142,46 +140,17 @@ class DailyCheckWorker(
                             id = UUID.randomUUID().toString(),
                             gameId = updatedGameEntity.id,
                             type = "DELAY",
-                            title = "${updatedGameEntity.title}: release update",
-                            subtitle = "Moved from $oldDisplay to $newDisplay. Your reminders moved with it.",
+                            title = "${updatedGameEntity.title} ${kind.headline}",
+                            subtitle = "Was $oldDisplay, now $newDisplay. Your reminders moved with it.",
                             timestamp = System.currentTimeMillis()
                         )
                     )
                 }
             }
-
-            // 2. Check price drops for games with price alerts enabled.
-            if (alertPriceEnabled && item.wishlistItem?.priceAlertEnabled == true && freshDto.price != null) {
-                val oldPriceJson = gameEntity.priceJson
-                if (oldPriceJson != null) {
-                    val freshPrice = freshDto.price
-                    val updatedPriceJson = Json.encodeToString(freshPrice)
-                    if (updatedPriceJson != oldPriceJson && freshPrice.was != null) {
-                        NotificationHelper.postPriceDropNotification(
-                            context = context,
-                            gameId = gameEntity.id,
-                            gameTitle = gameEntity.title,
-                            newPrice = freshPrice.now,
-                            wasPrice = freshPrice.was,
-                            store = freshPrice.store
-                        )
-
-                        alertDao.insertRecentAlert(
-                            RecentAlertEntity(
-                                id = UUID.randomUUID().toString(),
-                                gameId = gameEntity.id,
-                                type = "PRICE_DROP",
-                                title = "${gameEntity.title} is on sale",
-                                subtitle = "${freshPrice.now} on ${freshPrice.store}, down from ${freshPrice.was}",
-                                timestamp = System.currentTimeMillis()
-                            )
-                        )
-
-                        wishlistDao.insertGame(gameEntity.copy(priceJson = updatedPriceJson))
-                    }
-                }
-            }
         }
+
+        if (alertPriceEnabled) ep.priceAlerts().check()
+        com.jinatra.wishplay.widget.NextDropWidgetUpdater.updateWidget(context)
 
         return Result.success()
     }

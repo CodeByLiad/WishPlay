@@ -78,7 +78,9 @@ data class SystemRequirements(
 data class GamePrice(
     val store: String,
     val now: String,
-    val was: String? = null
+    val was: String? = null,
+    val amount: Double? = null,
+    val currency: String? = null
 )
 
 @Serializable
@@ -110,6 +112,8 @@ data class Game(
     val inWishlist: Boolean = false,
     val alertEnabled: Boolean = true,
     val priceAlertEnabled: Boolean = false,
+    /** "USD:19.99": tell the player only once the price is this low. */
+    val targetPrice: String? = null,
     val orderIndex: Int = 0,
     val trackedPlatforms: Set<String>? = null,
     // What the player did with the game:
@@ -117,6 +121,8 @@ data class Game(
     val timesBeaten: Int = 0,
     val hoursPlayed: Int = 0,
     val rating: Int = 0,
+    /** When the game was last marked as beaten. */
+    val beatenAt: Long? = null,
     val playNotes: String = "",
     val ownedOn: Set<String> = emptySet(),
     val releaseEvidence: Map<String, List<ReleaseEvidence>> = emptyMap()

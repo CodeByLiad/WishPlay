@@ -42,7 +42,8 @@ class SearchAndPermissionUiTest {
             compose.onNodeWithTag("option:Android").performClick()
             compose.onNodeWithText("Done").performClick()
             compose.onNode(hasSetTextAction()).performTextInput("one piece")
-            compose.waitUntil(20000) { compose.onAllNodesWithText("ONE PIECE Bounty Rush").fetchSemanticsNodes().isNotEmpty() }
+            // Live ranking moves, so the game may sit below the part of the list that is composed.
+            compose.waitUntil(30000) { runCatching { compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("ONE PIECE Bounty Rush")) }.isSuccess }
             compose.waitUntil(15000) { compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Artwork loaded"), true).fetchSemanticsNodes().isNotEmpty() }
             instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
             screenshot("one-piece-live-results")

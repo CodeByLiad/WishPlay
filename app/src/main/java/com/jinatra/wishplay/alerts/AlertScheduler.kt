@@ -9,6 +9,8 @@ import com.jinatra.wishplay.data.local.dao.AlertDao
 import com.jinatra.wishplay.data.local.entity.ScheduledAlertEntity
 import com.jinatra.wishplay.domain.model.Game
 import com.jinatra.wishplay.domain.model.releaseGroups
+import com.jinatra.wishplay.domain.model.reminderLeads
+import com.jinatra.wishplay.domain.model.stillWorthShowing
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.ZoneId
@@ -29,12 +31,16 @@ class AlertScheduler @Inject constructor(
         alertReleaseEnabled: Boolean = true,
         alertCountdownEnabled: Boolean = true
     ) {
+        // A release alert that was due while the phone was off or restarting has not been shown yet.
+        val missed = alertDao.getPendingAlertsForGame(game.id)
+            .filter { it.alertType == "RELEASE" && it.targetTimeMillis <= System.currentTimeMillis() }
+            .map { it.id }.toSet()
         // Always clear stale reminders, including dates that have returned to TBA.
         cancelAlertsForGame(game.id)
         if (!game.alertEnabled) return
         game.reminderPlatforms.releaseGroups().forEach { (date, ports) ->
                 scheduleReleaseGroup(game, LocalDate.parse(date), ports.joinToString(", "),
-                    leadPreference, alertReleaseEnabled, alertCountdownEnabled)
+                    leadPreference, alertReleaseEnabled, alertCountdownEnabled, missed)
             }
     }
 
@@ -44,7 +50,8 @@ class AlertScheduler @Inject constructor(
         platformsText: String,
         leadPreference: String,
         alertReleaseEnabled: Boolean,
-        alertCountdownEnabled: Boolean
+        alertCountdownEnabled: Boolean,
+        missed: Set<String>
     ) {
         val scheduledList = mutableListOf<ScheduledAlertEntity>()
 
@@ -55,8 +62,9 @@ class AlertScheduler @Inject constructor(
                 .toInstant()
                 .toEpochMilli()
 
-            val releaseDelay = releaseTime - System.currentTimeMillis()
-            if (releaseDelay > 0) {
+            val late = "alert_release_${game.id}_$targetDate" in missed && stillWorthShowing(targetDate)
+            val releaseDelay = if (late) 0L else releaseTime - System.currentTimeMillis()
+            if (releaseDelay > 0 || late) {
                 val inputData = Data.Builder()
                     .putString("alert_id", "alert_release_${game.id}_${targetDate}")
                     .putString("game_id", game.id)
@@ -89,52 +97,32 @@ class AlertScheduler @Inject constructor(
             }
         }
 
-        // 2. Countdown reminder (9:00 AM lead days prior)
+        // 2. Countdown reminders (9:00 AM, once for each chosen lead)
         if (alertCountdownEnabled && game.alertEnabled) {
-            val leadDays = when (leadPreference) {
-                "1 day" -> 1
-                "3 days" -> 3
-                else -> 7
-            }
-
-            val countdownDate = targetDate.minusDays(leadDays.toLong())
-            val countdownTime = countdownDate.atTime(9, 0)
-                .atZone(ZoneId.systemDefault())
-                .toInstant()
-                .toEpochMilli()
-
-            val countdownDelay = countdownTime - System.currentTimeMillis()
-            if (countdownDelay > 0) {
+            reminderLeads(leadPreference).forEach { (lead, leadDays) ->
+                val countdownTime = targetDate.minusDays(leadDays).atTime(9, 0)
+                    .atZone(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+                val countdownDelay = countdownTime - System.currentTimeMillis()
+                if (countdownDelay <= 0) return@forEach
+                val id = "alert_countdown_${game.id}_${targetDate}_$leadDays"
                 val inputData = Data.Builder()
-                    .putString("alert_id", "alert_countdown_${game.id}_${targetDate}")
+                    .putString("alert_id", id)
                     .putString("game_id", game.id)
                     .putString("game_title", game.title)
                     .putString("alert_type", "COUNTDOWN")
                     .putString("platforms_text", platformsText)
-                    .putString("lead_phrase", leadPreference)
+                    .putString("lead_phrase", lead)
                     .build()
-
                 val workRequest = OneTimeWorkRequestBuilder<AlertNotificationWorker>()
                     .setInitialDelay(countdownDelay, TimeUnit.MILLISECONDS)
                     .setInputData(inputData)
                     .addTag("alert_game_${game.id}")
                     .addTag("alert_type_COUNTDOWN")
                     .build()
-
-                workManager.enqueueUniqueWork(
-                    "alert_countdown_${game.id}_${targetDate}",
-                    ExistingWorkPolicy.REPLACE,
-                    workRequest
-                )
-
-                scheduledList.add(
-                    ScheduledAlertEntity(
-                        id = "alert_countdown_${game.id}_${targetDate}",
-                        gameId = game.id,
-                        alertType = "COUNTDOWN",
-                        targetTimeMillis = countdownTime
-                    )
-                )
+                workManager.enqueueUniqueWork(id, ExistingWorkPolicy.REPLACE, workRequest)
+                scheduledList.add(ScheduledAlertEntity(id = id, gameId = game.id, alertType = "COUNTDOWN", targetTimeMillis = countdownTime))
             }
         }
 

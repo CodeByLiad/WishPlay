@@ -10,6 +10,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
@@ -47,6 +50,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var userPreferences: UserPreferences
 
+    @Inject
+    lateinit var wishlist: com.jinatra.wishplay.data.repository.WishlistRepository
+
     private var iconFamily: ThemeFamily? = null
 
     /** Swapped on the way out: changing the launcher entry while the app is on screen can close it. */
@@ -58,6 +64,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        // A notification's destination is used once; a rotation restores the pages already open.
+        val openGameId = intent?.getStringExtra("extra_game_id").takeIf { savedInstanceState == null }
+        val openPage = intent?.getStringExtra("extra_open").takeIf { savedInstanceState == null }
 
         setContent {
             val isOnboardingDone by userPreferences.isOnboardingDone.collectAsState(initial = null)
@@ -71,16 +80,19 @@ class MainActivity : ComponentActivity() {
                 darkTheme = when (mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() },
                 family = family
             ) {
-                val extraGameId = intent?.getStringExtra("extra_game_id")
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val onboardingDone = isOnboardingDone
                     if (onboardingDone == null) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     } else {
-                    WishPlayApp(
-                        isOnboardingDone = onboardingDone,
-                        extraGameId = extraGameId
-                    )
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                        WishPlayApp(
+                            isOnboardingDone = onboardingDone,
+                            extraGameId = openGameId,
+                            openFree = openPage == "free"
+                        )
+                        UndoRemoval(wishlist, Modifier.align(Alignment.BottomCenter))
+                    }
                     }
                 }
             }
@@ -88,10 +100,28 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Offers to put a removed game back, whichever page the player is on by then. */
+@Composable
+private fun UndoRemoval(wishlist: com.jinatra.wishplay.data.repository.WishlistRepository, modifier: Modifier) {
+    val removed by wishlist.removed.collectAsState()
+    val host = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(removed) {
+        val last = removed ?: return@LaunchedEffect
+        val result = host.showSnackbar("${last.title} removed from your wishlist", "Undo",
+            duration = androidx.compose.material3.SnackbarDuration.Long)
+        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) scope.launch { wishlist.undoRemove() }
+        else wishlist.removed.compareAndSet(last, null)
+    }
+    // Above the buttons that sit at the foot of the pages.
+    androidx.compose.material3.SnackbarHost(host, modifier.safeDrawingPadding().padding(bottom = 88.dp))
+}
+
 @Composable
 fun WishPlayApp(
     isOnboardingDone: Boolean,
-    extraGameId: String? = null
+    extraGameId: String? = null,
+    openFree: Boolean = false
 ) {
     val navController = rememberNavController()
     // Finishing onboarding updates DataStore before navigation. Keep the initial graph stable
@@ -100,7 +130,8 @@ fun WishPlayApp(
         if (isOnboardingDone) Screen.Main.route else Screen.Welcome.route
     }
 
-    androidx.compose.runtime.LaunchedEffect(extraGameId) {
+    androidx.compose.runtime.LaunchedEffect(extraGameId, openFree) {
+        if (openFree) navController.navigate(Screen.Free.route)
         if (!extraGameId.isNullOrBlank()) {
             navController.navigate(Screen.Details.createRoute(extraGameId))
         }
@@ -167,7 +198,7 @@ fun WishPlayApp(
             com.jinatra.wishplay.ui.search.SearchScreen(
                 viewModel = search,
                 onNavigateToDetails = openGame,
-                onNavigateToCustom = { navController.navigate(Screen.CustomGame.route) }
+                onNavigateToCustom = { navController.navigate(Screen.CustomGame.createRoute()) }
             )
         }
 
@@ -211,17 +242,23 @@ fun WishPlayApp(
                 viewModel = hiltViewModel(),
                 alerts = hiltViewModel(),
                 settings = hiltViewModel(),
+                onUpdates = { navController.navigate(Screen.Updates.route) },
                 onBack = { navController.popBackStack() }
             )
         }
 
-        composable(Screen.CustomGame.route) {
+        composable(
+            route = Screen.CustomGame.route,
+            arguments = listOf(navArgument("gameId") { type = NavType.StringType; nullable = true; defaultValue = null })
+        ) {
             val customViewModel: CustomGameViewModel = hiltViewModel()
             CustomGameScreen(
                 viewModel = customViewModel,
                 onBack = { navController.popBackStack() },
                 onGameSaved = { gameId ->
-                    navController.navigate(Screen.Details.createRoute(gameId)) {
+                    // After an edit the game's page is already underneath.
+                    if (customViewModel.isEditing) navController.popBackStack()
+                    else navController.navigate(Screen.Details.createRoute(gameId)) {
                         popUpTo(Screen.CustomGame.route) { inclusive = true }
                     }
                 }
@@ -236,6 +273,7 @@ fun WishPlayApp(
             GameDetailsScreen(
                 viewModel = detailsViewModel,
                 onBack = { navController.popBackStack() },
+                onEdit = { navController.navigate(Screen.CustomGame.createRoute(it)) },
                 store = hiltViewModel()
             )
         }

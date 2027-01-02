@@ -11,6 +11,8 @@ import com.jinatra.wishplay.data.repository.WishlistRepository
 import com.jinatra.wishplay.domain.model.Game
 import com.jinatra.wishplay.domain.model.PlayStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -19,12 +21,23 @@ import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import javax.inject.Inject
 
+/** What Free games says when the full list did not come. Null leaves the "check your connection" message. */
+internal fun sourceDownNote(online: Boolean, saved: Boolean, epic: Boolean): String? {
+    if (!online) return if (saved) "You seem to be offline. Showing the last saved list." else null
+    val down = "GamerPower, the free games source, is down right now."
+    return when {
+        saved -> "$down Showing the last saved list."
+        epic -> "$down Only Epic Games for now."
+        else -> "$down Try again later."
+    }
+}
+
 /** A visit to a store that we ask about when the player comes back. */
 @Serializable
 data class PendingVisit(val free: Boolean, val title: String, val store: String, val gameId: String? = null, val imageUrl: String? = null)
 
-/** Null list while loading; [failed] when the source did not answer. */
-data class Loaded<T>(val items: List<T>? = null, val failed: Boolean = false)
+/** Null list while loading; [failed] when the source did not answer. [note] says when the list is only partly there. */
+data class Loaded<T>(val items: List<T>? = null, val failed: Boolean = false, val note: String? = null)
 
 @HiltViewModel
 class StoreViewModel @Inject constructor(
@@ -58,7 +71,36 @@ class StoreViewModel @Inject constructor(
     val trailer = _trailer.asStateFlow()
     fun loadTrailer(game: Game) = load(_trailer) { listOfNotNull(deals.trailer(game)) }
 
-    fun loadGiveaways() = load(_giveaways) { deals.giveaways() }
+    private var giveawayJob: Job? = null
+
+    /** Shows what is already known at once, then replaces it with the full list when that arrives. */
+    fun loadGiveaways() {
+        giveawayJob?.cancel()
+        _giveaways.value = Loaded()
+        giveawayJob = viewModelScope.launch {
+            val saved = deals.savedGiveaways()
+            if (saved != null) _giveaways.value = Loaded(saved)
+            val epic = if (saved == null) async { deals.epicGiveaways() } else null
+            val early = launch {
+                epic?.await()?.takeIf { it.isNotEmpty() }
+                    ?.let { _giveaways.value = Loaded(it, note = "Epic Games so far. Checking other stores\u2026") }
+            }
+            val full = deals.giveaways()
+            early.cancel()
+            if (full != null) {
+                _giveaways.value = Loaded(full)
+                return@launch
+            }
+            // Epic answering means the phone is online, so it is GamerPower that is down.
+            val probe = if (epic != null) epic.await() else deals.epicGiveaways()
+            val fallback = saved ?: probe?.takeIf { it.isNotEmpty() }
+            _giveaways.value = Loaded(
+                fallback.orEmpty(), failed = fallback == null,
+                note = sourceDownNote(online = probe != null, saved = saved != null, epic = fallback != null)
+            )
+        }
+    }
+
     fun loadSales() = load(_sales) { deals.steamSales(repository.wishlistGames.first()) }
 
     /** Saved before the store opens, so the question survives the app being closed. */

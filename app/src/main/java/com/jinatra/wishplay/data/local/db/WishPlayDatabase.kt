@@ -18,7 +18,7 @@ import com.jinatra.wishplay.data.local.entity.WishlistItemEntity
         RecentAlertEntity::class,
         LibraryEntryEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class WishPlayDatabase : RoomDatabase() {

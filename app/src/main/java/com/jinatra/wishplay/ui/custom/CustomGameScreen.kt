@@ -66,14 +66,14 @@ fun CustomGameScreen(
     val customColors = WishPlayThemeColors
     var showDiscard by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val requestBack = {
-        if (uiState.title.isNotBlank() || uiState.notes.isNotBlank()) showDiscard = true else onBack()
+        if (!viewModel.isEditing && (uiState.title.isNotBlank() || uiState.notes.isNotBlank()) || viewModel.isEditing) showDiscard = true else onBack()
     }
     androidx.activity.compose.BackHandler { if (!uiState.isSaving) requestBack() }
     if (showDiscard) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showDiscard = false },
-            title = { Text("Discard this game?") },
-            text = { Text("Your unsaved game details will be lost.") },
+            title = { Text(if (viewModel.isEditing) "Leave without saving?" else "Discard this game?") },
+            text = { Text("Anything you have not saved will be lost.") },
             confirmButton = { androidx.compose.material3.TextButton(onClick = onBack) { Text("Discard") } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { showDiscard = false }) { Text("Keep editing") } }
         )
@@ -84,7 +84,7 @@ fun CustomGameScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = stringResource(R.string.custom_game_title),
+                        text = if (viewModel.isEditing) "Edit game" else stringResource(R.string.custom_game_title),
                         style = MaterialTheme.typography.headlineMedium
                     )
                 },
@@ -109,7 +109,7 @@ fun CustomGameScreen(
                 ExpressiveButton(onClick = { viewModel.saveCustomGame(onGameSaved) },
                     modifier = Modifier.fillMaxWidth(), style = ButtonStyle.GOLD,
                     enabled = !uiState.isSaving,
-                    text = if (uiState.isSaving) "Saving…" else stringResource(R.string.save_to_wishlist))
+                    text = if (uiState.isSaving) "Saving…" else if (viewModel.isEditing) "Save changes" else stringResource(R.string.save_to_wishlist))
             }
         },
         containerColor = MaterialTheme.colorScheme.surface
@@ -320,7 +320,7 @@ fun CustomGameScreen(
                         )
                         Text(
                             text = if (uiState.isTba && !uiState.separateDates) "Release reminders become available when you add a date."
-                                else "With alerts enabled, we'll remind you ${uiState.reminderLead} before and on release day.",
+                                else "With alerts enabled, we'll remind you ${uiState.reminderLead.replace(",", " and ")} before and on release day.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

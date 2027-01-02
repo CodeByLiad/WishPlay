@@ -28,12 +28,34 @@ class WishlistRepository(
         list.map { it.toDomainModel() }
     }
 
+    /** The last game taken off the list, kept so it can be put back. */
+    val removed = kotlinx.coroutines.flow.MutableStateFlow<Removed?>(null)
+
+    data class Removed(val item: WishlistItemEntity, val title: String)
+
+    suspend fun undoRemove() {
+        val last = removed.value ?: return
+        removed.value = null
+        val role = userPreferences?.userRole?.first() ?: "guest"
+        wishlistDao.insertWishlistItem(last.item.copy(deletedAt = null, updatedAt = System.currentTimeMillis(),
+            syncStatus = if (role == "guest") "LOCAL" else "PENDING_UPDATE"))
+        scheduleAlertsIfAvailable(last.item.gameId)
+        context?.let { NextDropWidgetUpdater.updateWidget(it) }
+        edited()
+    }
+
     val allGames: Flow<List<Game>> = wishlistDao.observeAllGames().map { list ->
         list.map { it.toDomainModel() }
     }
 
     fun observeGameById(id: String): Flow<Game?> = wishlistDao.observeGameById(id).map {
         it?.toDomainModel()
+    }
+
+    /** Sends a signed-in player's edit to the cloud soon, not at the next six-hourly sync. */
+    private suspend fun edited() {
+        val app = context ?: return
+        if ((userPreferences?.userRole?.first() ?: "guest") != "guest") com.jinatra.wishplay.alerts.SyncWorker.triggerImmediateSync(app)
     }
 
     suspend fun addGameToWishlist(gameId: String): Result<Unit> {
@@ -44,9 +66,13 @@ class WishlistRepository(
         val maxOrder = wishlistDao.getMaxOrderIndex() ?: 0
         val status = if (role == "guest") "LOCAL" else "PENDING_INSERT"
         val now = System.currentTimeMillis()
+        // Reminders start on the consoles the player has, when the game is on any of them.
+        val all = wishlistDao.getGameById(gameId)?.toDomainModel()?.platforms?.keys.orEmpty()
+        val mine = all.intersect(userPreferences?.preferredPlatforms?.first().orEmpty())
         wishlistDao.insertWishlistItem(
             WishlistItemEntity(
                 gameId = gameId,
+                trackedPlatformsJson = mine.takeIf { it.isNotEmpty() && it.size < all.size }?.let { Json.encodeToString(it) },
                 alertEnabled = true,
                 orderIndex = maxOrder + 1,
                 addedAt = now,
@@ -58,11 +84,15 @@ class WishlistRepository(
 
         scheduleAlertsIfAvailable(gameId)
         context?.let { NextDropWidgetUpdater.updateWidget(it) }
+        edited()
         return Result.success(Unit)
     }
 
     suspend fun removeGameFromWishlist(gameId: String) {
         val role = userPreferences?.userRole?.first() ?: "guest"
+        val item = wishlistDao.getWishlistItem(gameId)
+        val title = wishlistDao.getGameById(gameId)?.game?.title
+        if (item != null && title != null) removed.value = Removed(item, title)
         if (role == "guest") {
             wishlistDao.removeWishlistItem(gameId)
         } else {
@@ -71,10 +101,14 @@ class WishlistRepository(
         }
         alertScheduler?.cancelAlertsForGame(gameId)
         context?.let { NextDropWidgetUpdater.updateWidget(it) }
+        edited()
     }
 
-    suspend fun togglePriceAlert(gameId: String, enabled: Boolean) {
+    suspend fun setPriceAlert(gameId: String, enabled: Boolean, target: String?, price: com.jinatra.wishplay.domain.model.GamePrice) {
+        wishlistDao.updatePrice(gameId, price.toPriceJson())
         wishlistDao.updatePriceAlert(gameId, enabled)
+        wishlistDao.updateTargetPrice(gameId, target)
+        edited()
     }
 
     suspend fun toggleAlert(gameId: String, alertEnabled: Boolean) {
@@ -84,6 +118,8 @@ class WishlistRepository(
         } else {
             alertScheduler?.cancelAlertsForGame(gameId)
         }
+        context?.let { NextDropWidgetUpdater.updateWidget(it) }
+        edited()
     }
 
     internal suspend fun scheduleAlertsIfAvailable(gameId: String) {
@@ -119,13 +155,19 @@ class WishlistRepository(
         wishlistDao.updateTrackedPlatforms(gameId, platforms?.let { Json.encodeToString(it) })
         scheduleAlertsIfAvailable(gameId)
         context?.let { NextDropWidgetUpdater.updateWidget(it) }
+        edited()
     }
 
     /** Saves only the play and ownership details of a game. */
     suspend fun updateLibrary(gameId: String, change: (Game) -> Game) {
         val current = wishlistDao.getGameById(gameId)?.toDomainModel() ?: return
-        wishlistDao.saveLibraryEntry(change(current).toLibraryEntry())
+        val next = change(current)
+        // The date a game was first marked beaten is what the yearly recap counts.
+        val beatenAt = if (next.timesBeaten > current.timesBeaten) System.currentTimeMillis()
+            else current.beatenAt.takeIf { next.timesBeaten > 0 }
+        wishlistDao.saveLibraryEntry(next.copy(beatenAt = beatenAt).toLibraryEntry())
         wishlistDao.markChanged(gameId)
+        edited()
     }
 
     suspend fun addCustomGame(
@@ -186,7 +228,25 @@ class WishlistRepository(
 
         scheduleAlertsIfAvailable(customId)
         context?.let { NextDropWidgetUpdater.updateWidget(it) }
+        edited()
         return Result.success(game)
+    }
+
+    suspend fun updateCustomGame(id: String, title: String, notes: String?, platformDates: Map<String, String?>): Result<Game> {
+        val entity = wishlistDao.getGameById(id)?.game?.takeIf { it.isCustom }
+            ?: return Result.failure(IllegalStateException("Not a game you added"))
+        val platforms = JSONObject()
+        platformDates.forEach { (platform, date) -> platforms.put(platform, date ?: JSONObject.NULL) }
+        wishlistDao.insertGame(entity.copy(title = title, customNotes = notes, platformsJson = platforms.toString()))
+        // Reminder choices for platforms the game no longer has would silence it.
+        val tracked = wishlistDao.getGameById(id)?.toDomainModel()?.trackedPlatforms
+        if (tracked != null && !platformDates.keys.containsAll(tracked)) wishlistDao.updateTrackedPlatforms(id, null)
+        wishlistDao.markChanged(id)
+        scheduleAlertsIfAvailable(id)
+        context?.let { NextDropWidgetUpdater.updateWidget(it) }
+        edited()
+        val saved = wishlistDao.getGameById(id)?.toDomainModel() ?: return Result.failure(IllegalStateException("Failed to load saved custom game"))
+        return Result.success(saved)
     }
 
     suspend fun seedInitialDataIfEmpty() {
@@ -254,7 +314,9 @@ internal fun GameWithWishlist.toDomainModel(): Game {
             price = com.jinatra.wishplay.domain.model.GamePrice(
                 store = json.getString("store"),
                 now = json.getString("now"),
-                was = if (json.has("was") && !json.isNull("was")) json.getString("was") else null
+                was = if (json.has("was") && !json.isNull("was")) json.getString("was") else null,
+                amount = if (json.has("amount") && !json.isNull("amount")) json.getDouble("amount") else null,
+                currency = if (json.has("currency") && !json.isNull("currency")) json.getString("currency") else null
             )
         } catch (_: Exception) {}
     }
@@ -283,6 +345,8 @@ internal fun GameWithWishlist.toDomainModel(): Game {
         inWishlist = wishlistItem != null && wishlistItem.deletedAt == null,
         alertEnabled = wishlistItem?.alertEnabled ?: true,
         priceAlertEnabled = wishlistItem?.priceAlertEnabled ?: false,
+        targetPrice = wishlistItem?.targetPrice,
+        beatenAt = library?.beatenAt,
         orderIndex = wishlistItem?.orderIndex ?: 0,
         trackedPlatforms = wishlistItem?.trackedPlatformsJson?.let { runCatching { Json.decodeFromString<Set<String>>(it) }.getOrNull() },
         playStatus = library?.status?.let { name -> PlayStatus.entries.find { it.name == name } } ?: PlayStatus.WISHLIST,
@@ -324,13 +388,7 @@ internal fun Game.toEntity(): GameEntity {
             }.toString()
         }
 
-        val priceJson = game.price?.let { pr ->
-            JSONObject().apply {
-                put("store", pr.store)
-                put("now", pr.now)
-                put("was", pr.was ?: JSONObject.NULL)
-            }.toString()
-        }
+        val priceJson = game.price?.toPriceJson()
 
         val entity = GameEntity(
             id = game.id,
@@ -358,6 +416,14 @@ internal fun Game.toEntity(): GameEntity {
         return entity
 }
 
+internal fun com.jinatra.wishplay.domain.model.GamePrice.toPriceJson(): String = JSONObject().apply {
+    put("store", store)
+    put("now", now)
+    put("was", was ?: JSONObject.NULL)
+    put("amount", amount ?: JSONObject.NULL)
+    put("currency", currency ?: JSONObject.NULL)
+}.toString()
+
 internal fun Game.toLibraryEntry() = com.jinatra.wishplay.data.local.entity.LibraryEntryEntity(
     gameId = id,
     status = playStatus.name,
@@ -365,11 +431,15 @@ internal fun Game.toLibraryEntry() = com.jinatra.wishplay.data.local.entity.Libr
     hoursPlayed = hoursPlayed.coerceIn(0, 100_000),
     rating = rating.coerceIn(0, 5),
     notes = playNotes.take(20_000),
-    ownedJson = Json.encodeToString(ownedOn)
+    ownedJson = Json.encodeToString(ownedOn),
+    beatenAt = beatenAt
 )
 
 /** A single store's details list only its own platforms, so they add to what is known instead of replacing it. */
 internal fun Game.keepingPlatforms(known: Game): Game = copy(
+    // Details from a catalog carry no price and no history of moves; keep what is already known.
+    price = price ?: known.price,
+    movedFromDate = movedFromDate ?: known.movedFromDate,
     platforms = known.platforms + platforms.mapValues { (name, date) -> date ?: known.platforms[name] },
     releaseEvidence = known.releaseEvidence + releaseEvidence
 )

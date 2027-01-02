@@ -110,10 +110,10 @@ fun RoadScreen(
     OnColour {
     Box(Modifier.fillMaxSize().background(tint)) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 16.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     focused?.let { stop ->
-                        if (stop.released) Text("Released", color = Color.White, fontSize = 52.sp, lineHeight = 74.sp, fontWeight = FontWeight.ExtraBold)
+                        if (stop.released) Text("Out now", color = Color.White, fontSize = 52.sp, lineHeight = 74.sp, fontWeight = FontWeight.ExtraBold)
                         else Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(stop.days?.toString() ?: "?", color = Color.White, fontSize = 72.sp, lineHeight = 74.sp, fontWeight = FontWeight.ExtraBold)
                             Text(
@@ -145,21 +145,26 @@ fun RoadScreen(
                     Pill("Add your first game", onAddGame, Modifier.fillMaxWidth())
                 }
             } else {
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
-                    listOf("All", "Upcoming", "Released").forEach { Pill(it, { filter = it; scope.launch { list.scrollToItem(0) } }, filled = filter == it) }
+                FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                    listOf("All", "Upcoming", "Released").forEach { Pill(it, { filter = it; scope.launch { list.scrollToItem(0) } }, filled = filter == it, selected = filter == it) }
                 }
-                LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp, bottom = 130.dp)) {
+                LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 16.dp, bottom = 136.dp)) {
                     stops.forEach { stop ->
-                        if (stop.released && stop == stops.first { it.released }) item {
-                            Text("Ready to play", color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 20.dp, top = 28.dp))
+                        // The heading only divides the two kinds; under the Released filter it would repeat the filter.
+                        val heading = filter == "All" && stop.released && stop == stops.first { it.released }
+                        if (heading) item {
+                            Text("Ready to play", color = Color.White, style = MaterialTheme.typography.headlineMedium,
+                                modifier = Modifier.padding(start = 24.dp, top = 32.dp, bottom = 8.dp))
                         }
-                        if (stop.date != null && !stop.released) item {
-                            Box(Modifier.fillMaxWidth().height((18 + stop.quietDays * 2).coerceAtMost(140).dp)) {
+                        // The road starts again below a heading, clear of its letters.
+                        if (heading) item { Spacer(Modifier.height(8.dp)) }
+                        else if (stop.date != null && !stop.released) item {
+                            Box(Modifier.fillMaxWidth().height((16 + stop.quietDays * 2).coerceAtMost(144).dp)) {
                                 RoadLine()
                                 if (stop.quietDays > 9) Text("${stop.quietDays} days of nothing", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp,
                                     modifier = Modifier.align(Alignment.CenterStart).padding(start = 72.dp))
                             }
-                        } else item { Box(Modifier.fillMaxWidth().height(18.dp)) { RoadLine() } }
+                        } else item { Box(Modifier.fillMaxWidth().height(16.dp)) { RoadLine() } }
                         item(key = stop.game.id) { StopRow(stop, stop.game.id == focused?.game?.id) { onOpenGame(stop.game.id) } }
                     }
                     if (filter == "Released" && released.isEmpty()) item {
@@ -175,7 +180,8 @@ fun RoadScreen(
                 }
             }
         }
-        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill("My games", onMyGames, filled = false)
             Pill("Free", onFree, filled = false)
             Pill("Add a game", onAddGame)
@@ -215,7 +221,7 @@ private fun StopRow(stop: Stop, focused: Boolean, onClick: () -> Unit) {
             Cover(stop.game, Modifier.matchParentSize())
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE000000))))
-                .padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 14.dp)) {
+                .padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 16.dp)) {
                 Text(stop.game.title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 2)
                 Text(stop.game.movedFromDate?.let { "Moved from $it" } ?: stop.game.reminderPlatforms.keys.joinToString(", "), color = Color.White, fontSize = 13.sp, maxLines = 1)
             }

@@ -26,7 +26,7 @@ class SearchListingUiTest {
         compose.onNodeWithText("Epic Games Store · PC").assertIsDisplayed()
         compose.onNodeWithText("Out now").assertIsDisplayed()
         compose.onNodeWithText("Steam · PC").assertIsDisplayed()
-        compose.onNodeWithText("Date not listed").assertIsDisplayed()
+        compose.onNodeWithText("Open to see the date").assertIsDisplayed()
         compose.onAllNodesWithText("Date TBA", substring = true).assertCountEquals(0)
     }
 }

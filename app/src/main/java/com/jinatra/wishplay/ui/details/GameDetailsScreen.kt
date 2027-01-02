@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -80,12 +81,14 @@ import com.jinatra.wishplay.ui.components.WavyProgressIndicator
 import com.jinatra.wishplay.ui.theme.BodyFontFamily
 import com.jinatra.wishplay.ui.theme.DisplayFontFamily
 import com.jinatra.wishplay.ui.theme.WishPlayThemeColors
+import com.jinatra.wishplay.domain.model.nextReleaseDate
 import java.time.LocalDate
 
 @Composable
 fun GameDetailsScreen(
     viewModel: GameDetailsViewModel,
     onBack: () -> Unit,
+    onEdit: (String) -> Unit = {},
     store: com.jinatra.wishplay.ui.store.StoreViewModel
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -123,11 +126,8 @@ fun GameDetailsScreen(
             text = { Text("${game.title} will leave your wishlist and its release reminders will stop.") },
             confirmButton = { androidx.compose.material3.TextButton(onClick = {
                 showRemove = false
-                // A toast, not the page's snackbar: the page is closing.
-                viewModel.toggleWishlist { message ->
-                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
-                    onBack()
-                }
+                // The app offers Undo once this page has closed.
+                viewModel.toggleWishlist { onBack() }
             }) { Text("Remove") } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { showRemove = false }) { Text("Keep game") } }
         )
@@ -208,7 +208,11 @@ fun GameDetailsScreen(
                 )
                 uiState.error?.let { Text(it, color = Color.White, modifier = Modifier.clickable { viewModel.refresh() }) }
                 Spacer(Modifier.height(0.dp))
-                CountAndPrice(game, game.daysUntilRelease(), shown, best)
+                CountAndPrice(game, game.daysUntilRelease(), shown, best,
+                    onRetry = { store.loadOffers(game) }, onStores = { if (stores.isNotEmpty()) sheet = "get" })
+                if (hasPc && game.inWishlist) com.jinatra.wishplay.data.remote.api.bestPrice(shown.items.orEmpty())?.let {
+                    PriceAlertCard(game, it, viewModel::setPriceAlert)
+                }
                 if (game.platforms.isNotEmpty()) Text("Release dates", style = MaterialTheme.typography.headlineMedium,
                     color = Color.White, modifier = Modifier.padding(top = 24.dp))
             }
@@ -218,8 +222,8 @@ fun GameDetailsScreen(
                 Modifier.padding(horizontal = 24.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Panel).padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 game.platforms.forEach { (platform, date) ->
-                    Row(modifier = Modifier.fillMaxWidth().clickable { viewModel.selectPlatform(platform) }.padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth().clickable { viewModel.selectPlatform(platform) }.heightIn(min = 48.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(platform, modifier = Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.Bold)
                         Text(readable(date), color = Color.White)
                     }
@@ -231,10 +235,17 @@ fun GameDetailsScreen(
                         evidence.forEach { source ->
                             Text("${source.source}: ${readable(source.date)}  ›",
                                 style = MaterialTheme.typography.bodySmall, color = Color.White,
-                                modifier = Modifier.clickable { open(source.url) }.padding(vertical = 8.dp))
+                                modifier = Modifier.clickable { open(source.url) }.heightIn(min = 48.dp).wrapContentHeight())
                         }
                     }
                 }
+            }
+            game.nextReleaseDate?.let { next ->
+                com.jinatra.wishplay.ui.road.Pill("Add to phone calendar", {
+                    runCatching { context.startActivity(calendarEvent(game.title, next)) }.onFailure {
+                        android.widget.Toast.makeText(context, "No calendar app on this phone", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }, Modifier.padding(horizontal = 24.dp).padding(top = 16.dp).fillMaxWidth(), filled = false)
             }
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -246,6 +257,7 @@ fun GameDetailsScreen(
                 ) {
                     Text(
                         text = "Your notes",
+                        modifier = Modifier.padding(top = 16.dp),
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -254,6 +266,7 @@ fun GameDetailsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    com.jinatra.wishplay.ui.road.Pill("Edit game", { onEdit(game.id) }, Modifier.fillMaxWidth().padding(top = 8.dp))
                     Text(
                         text = "WishPlay can't fetch covers, trailers or requirements for custom games. Your alerts still work.",
                         style = MaterialTheme.typography.bodySmall,
@@ -290,7 +303,7 @@ fun GameDetailsScreen(
                                 listOf("min" to "Minimum", "rec" to "Recommended").forEachIndexed { index, (mode, label) ->
                                     SegmentedButton(selected = uiState.reqMode == mode, onClick = { viewModel.setReqMode(mode) },
                                         shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, 2), colors = androidx.compose.material3.SegmentedButtonDefaults.colors(
-                                            activeContainerColor = Color.White, activeContentColor = Color.Black, activeBorderColor = Color.White,
+                                            activeContainerColor = MaterialTheme.colorScheme.primary, activeContentColor = MaterialTheme.colorScheme.onPrimary, activeBorderColor = MaterialTheme.colorScheme.primary,
                                             inactiveContainerColor = Panel, inactiveContentColor = Color.White, inactiveBorderColor = Color.White)) { Text(label) }
                                 }
                             }
@@ -448,93 +461,6 @@ fun GameDetailsScreen(
                     }
                 }
 
-                // 12. Price section (PC & game.price != null)
-                if (activePlatform == "PC" && game.price != null) {
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Column(
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Price on ${game.price.store}",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(Panel)
-                                .padding(16.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Text(
-                                        text = game.price.now,
-                                        fontFamily = DisplayFontFamily,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 32.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (!game.price.was.isNullOrBlank()) {
-                                        Text(
-                                            text = game.price.was,
-                                            fontFamily = BodyFontFamily,
-                                            fontSize = 16.sp,
-                                            textDecoration = TextDecoration.LineThrough,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(customColors.successContainer)
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                text = "20% off",
-                                                fontFamily = BodyFontFamily,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
-                                                color = customColors.success
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (game.inWishlist) "Alert me when the price drops" else "Add to wishlist to enable price alerts",
-                                        fontFamily = BodyFontFamily,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    ExpressiveButton(
-                                        onClick = viewModel::togglePriceAlert,
-                                        style = ButtonStyle.GOLD,
-                                        enabled = !uiState.isUpdating && game.inWishlist,
-                                        text = if (game.priceAlertEnabled) "Turn off" else "Turn on"
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
             }
 
         }
@@ -554,7 +480,7 @@ fun GameDetailsScreen(
             StoreChooser(game.title, shown, loading = hasPc && offers.items == null, stores = stores,
                 onRetry = { store.loadOffers(game) }, onOpen = { sheet = null; visit(it.store, it.url) })
             if (game.inWishlist) Text("I already have it  ›", color = com.jinatra.wishplay.ui.road.Ink, fontWeight = FontWeight.Bold,
-                modifier = Modifier.fillMaxWidth().clickable { sheet = "copy" }.padding(vertical = 12.dp))
+                modifier = Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) { sheet = "copy" }.padding(vertical = 16.dp))
         }
         "missing" -> DetailsSheet({ sheet = null }) {
             Text("Not on this phone", color = com.jinatra.wishplay.ui.road.Ink, style = MaterialTheme.typography.headlineMedium)
@@ -588,6 +514,16 @@ fun GameDetailsScreen(
 }
 
 private val Panel = Color(0x40000000)
+
+/** An all-day event the player saves in their own calendar; all-day events are written in UTC. */
+private fun calendarEvent(title: String, date: String): Intent {
+    val start = LocalDate.parse(date).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+    return Intent(Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
+        .putExtra(android.provider.CalendarContract.Events.TITLE, "$title comes out")
+        .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+        .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, start + 86_400_000L)
+        .putExtra(android.provider.CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+}
 
 /** The page's own shape while the game loads. */
 @Composable

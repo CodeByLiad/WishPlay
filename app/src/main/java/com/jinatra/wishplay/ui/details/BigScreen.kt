@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -90,12 +91,13 @@ fun TrailerHeader(
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Pill("Back", onBack, filled = false)
             Spacer(Modifier.weight(1f))
-            val round = Modifier.clip(CircleShape).background(Color(0x99000000))
+            val round = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+            val onRound = MaterialTheme.colorScheme.onPrimary
             if (game.inWishlist) IconButton(onAlert, round) {
                 Icon(if (game.alertEnabled) Icons.Default.Notifications else Icons.Default.NotificationsOff,
-                    if (game.alertEnabled) "Turn release alerts off" else "Turn release alerts on", tint = Color.White)
+                    if (game.alertEnabled) "Turn release alerts off" else "Turn release alerts on", tint = onRound)
             }
-            IconButton(onShare, round) { Icon(Icons.Default.Share, "Share", tint = Color.White) }
+            IconButton(onShare, round) { Icon(Icons.Default.Share, "Share", tint = onRound) }
         }
     }
 }
@@ -126,7 +128,7 @@ private fun TrailerPlayer(url: String, modifier: Modifier, onError: () -> Unit) 
 
 /** Days left and the best price, side by side. */
 @Composable
-fun CountAndPrice(game: Game, days: Int?, offers: Loaded<StoreOffer>, best: StoreOffer?) {
+fun CountAndPrice(game: Game, days: Int?, offers: Loaded<StoreOffer>, best: StoreOffer?, onRetry: () -> Unit, onStores: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(16.dp)) {
             val big = when {
@@ -147,14 +149,15 @@ fun CountAndPrice(game: Game, days: Int?, offers: Loaded<StoreOffer>, best: Stor
             )
             game.movedFromDate?.takeIf { it.isNotBlank() }?.let { Text("Delayed from $it", color = OnWhite, fontSize = 12.sp) }
         }
-        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(Gold).padding(16.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(Gold)
+            .clickable(role = Role.Button) { if (offers.failed) onRetry() else onStores() }.padding(16.dp)) {
             if ("PC" in game.platforms && offers.items == null && !game.isCustom) {
                 Skeleton(Modifier.fillMaxWidth(.7f).height(40.dp))
                 Skeleton(Modifier.padding(top = 10.dp).fillMaxWidth().height(16.dp), 8.dp)
             } else {
                 val price = best?.price ?: "See stores"
                 Text(price, color = OnGold, fontWeight = FontWeight.Black, fontSize = if (price.length <= 7) 36.sp else 24.sp, lineHeight = 50.sp, maxLines = 1)
-                Text(best?.let { if (it.amount == 0.0) "free to play, on ${it.store}" else "cheapest, at ${it.store}" } ?: if (offers.failed) "Prices did not load" else "No price to compare yet",
+                Text(best?.let { if (it.amount == 0.0) "free to play, on ${it.store}" else "cheapest, at ${it.store}" } ?: if (offers.failed) "Prices did not load. Tap to retry" else "No price to compare yet",
                     color = OnGold, fontWeight = FontWeight.Bold)
             }
         }

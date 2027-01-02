@@ -11,7 +11,7 @@ enum class ThemeFamily(
     private val darkMain: Long, private val darkAccent: Long,
     private val lightMain: Long, private val lightAccent: Long, private val lightInk: Long
 ) {
-    BLACK("black", "Black", 0xFFFFFFFF, 0xFFFFFFFF, 0xFF0B0B0F, 0xFF0B0B0F, 0xFF0B0B0F),
+    BLACK("black", "Black", 0xFFA98BFF, 0xFFA98BFF, 0xFF5B3FA8, 0xFF5B3FA8, 0xFF0B0B0F),
     PORCELAIN("porcelain", "Porcelain", 0xFF6F86FF, 0xFFFF6B45, 0xFF3452FF, 0xFFFF5A36, 0xFF14161F),
     MATCHA("matcha", "Matcha", 0xFF6DB36A, 0xFFF2822E, 0xFF2E6A39, 0xFFF0701F, 0xFF14201A),
     LAGOON("lagoon", "Lagoon", 0xFF2FB3B5, 0xFFFF7F5F, 0xFF0B8A8F, 0xFFFF7A59, 0xFF0A2224),
@@ -19,7 +19,7 @@ enum class ThemeFamily(
     CINNABAR("cinnabar", "Cinnabar", 0xFFFF6B5E, 0xFFFF9A1F, 0xFFC4121F, 0xFFFF8A00, 0xFF2A0C0E),
     WISTERIA("wisteria", "Wisteria", 0xFFA98BFF, 0xFF8F6BF5, 0xFF6B46D6, 0xFF7C4DE8, 0xFF1D1530),
     BLUSH("blush", "Blush", 0xFFFF5FA2, 0xFFB27CF0, 0xFFE0116B, 0xFF7B2CBF, 0xFF2B0F1E),
-    GRAPHITE("graphite", "Graphite", 0xFFE6E6E8, 0xFFFF6B45, 0xFF1F1F23, 0xFFFF4D2E, 0xFF141414);
+    GRAPHITE("graphite", "Graphite", 0xFFFF6B45, 0xFFFF6B45, 0xFFD63A1F, 0xFFFF4D2E, 0xFF141414);
 
     fun scheme(dark: Boolean): ColorScheme = if (dark) darkScheme() else lightScheme()
 

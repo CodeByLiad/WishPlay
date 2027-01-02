@@ -101,6 +101,7 @@ fun ProfileScreen(
     viewModel: ProfileViewModel,
     alerts: com.jinatra.wishplay.ui.alerts.AlertsViewModel,
     settings: com.jinatra.wishplay.ui.settings.SettingsViewModel,
+    onUpdates: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -154,13 +155,16 @@ fun ProfileScreen(
                         SwitchRow("A release date moves", alertState.alertChanges, alerts::onToggleChanges)
                         SwitchRow("A price drops", alertState.alertPrice, alerts::onTogglePrice)
                         SwitchRow("A game is free to claim", alertFree, settings::setAlertFree, note = "Checked once a day")
-                        SwitchRow("Remind me before release", alertState.alertCountdown, alerts::onToggleCountdown)
+                        SwitchRow("Remind me before release", alertState.alertCountdown, alerts::onToggleCountdown, note = "Pick one or more below")
                     }
                 }
                 if (alertState.alertCountdown) item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("1 day", "3 days", "1 week").forEach { lead ->
-                            Choice(lead, alertState.alertLead == lead) { alerts.onSelectLead(lead) }
+                        val chosen = com.jinatra.wishplay.domain.model.reminderLeads(alertState.alertLead).map { it.first }
+                        com.jinatra.wishplay.domain.model.REMINDER_LEADS.forEach { (lead, _) ->
+                            Choice(lead, lead in chosen, multi = true) {
+                                alerts.onSelectLead(com.jinatra.wishplay.domain.model.toggleReminderLead(alertState.alertLead, lead))
+                            }
                         }
                     }
                 }
@@ -177,6 +181,7 @@ fun ProfileScreen(
                         }
                     }
                 }
+                item { Text("When you add a game, its reminders follow the consoles switched on here.", color = Muted) }
                 item { Text("To record which store you own a game on, open the game and choose Own it on.", color = Muted) }
             }
             "data" -> RoadPage("Your data", { page = "" }) {
@@ -225,6 +230,7 @@ fun ProfileScreen(
                 item {
                     CardBox {
                         LineRow("Appearance", note = "${com.jinatra.wishplay.ui.theme.ThemeFamily.fromKey(uiState.themeFamily).label} theme, light or dark", onClick = { page = "appearance" })
+                        LineRow("What changed", note = "Moved dates, price drops and releases", onClick = onUpdates)
                         LineRow("Notifications", note = "What we tell you, and when", onClick = { page = "notifications" })
                         LineRow("Games and stores", note = "Consoles you play", onClick = { page = "games" })
                         LineRow("Your data", note = "Back up, import, privacy", onClick = { page = "data" })
@@ -236,7 +242,7 @@ fun ProfileScreen(
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
     }
 
-    if (uiState.isDeleteSheetOpen) DeleteAccountSheet(onDismiss = viewModel::closeDeleteSheet, onConfirmDelete = viewModel::deleteAccount)
+    if (uiState.isDeleteSheetOpen) DeleteAccountSheet(onDismiss = viewModel::closeDeleteSheet, onConfirmDelete = { viewModel.deleteAccount(context) })
     if (uiState.isSignInSheetOpen) GoogleSignInSheet(onDismiss = viewModel::closeSignInSheet, onSignIn = { viewModel.signInWithGoogle(context) })
     if (uiState.isPrivacySheetOpen) PrivacyPolicySheet(onDismiss = viewModel::closePrivacySheet)
     if (uiState.isBatterySheetOpen) BackgroundWorkSheet(onDismiss = viewModel::closeBatterySheet)
