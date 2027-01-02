@@ -1,9 +1,9 @@
 {
-  "versionCode": 17,
-  "versionName": "1.11.0",
-  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.11.0/WishPlay-1.11.0-Jinatra.apk",
-  "sha256": "89a4b81ead8bf1367423ac261625d19060ac2e38ec32bd6e453dd603b6e61e25",
+  "versionCode": 18,
+  "versionName": "1.12.0",
+  "apkUrl": "https://github.com/CodeByLiad/WishPlay/releases/download/v1.12.0/WishPlay-1.12.0-Jinatra.apk",
+  "sha256": "4cff5e40badf13eee98a5cbcbde77f925eb459529be477180339b53eb5e3436c",
   "minSupportedVersionCode": 1,
-  "releaseNotes": "Search your games and filter them by platform on My games.",
-  "publishedAt": "2027-01-01T09:48:35Z"
+  "releaseNotes": "Price-drop alerts, edit your own games, sort and undo on My games, calendar and several reminders, a yearly recap, fixes and real button colours.",
+  "publishedAt": "2027-01-02T06:57:49Z"
 }
